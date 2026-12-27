@@ -18,8 +18,8 @@
   function done(r) { if (r.ok) return r.data; const e = new Error(r.error); e.code = r.code; throw e; }
 
   async function busy(btn, label, fn) {
-    const old = btn.textContent; btn.disabled = true; btn.textContent = label;
-    try { return await fn(); } finally { btn.disabled = false; btn.textContent = old; }
+    const old = btn.textContent, had = document.activeElement === btn; btn.disabled = true; btn.textContent = label;
+    try { return await fn(); } finally { btn.disabled = false; btn.textContent = old; if (had && btn.isConnected) btn.focus({ preventScroll: true }); }
   }
   // Paliitin ang picture bago ipadala para mabilis kahit mobile data.
   async function shrink(file) {
@@ -36,17 +36,18 @@
 
   // ---------- home ----------
   document.querySelectorAll('[data-biz]').forEach(e => e.textContent = C.BUSINESS);
-  document.title = C.BUSINESS + ' | Aircon cleaning and repair in Cagayan de Oro';
+  const TITLE = document.title = C.BUSINESS + ' | Aircon cleaning and repair in Cagayan de Oro';
+  $('skip').addEventListener('click', e => { if (home.hidden) { e.preventDefault(); view.querySelector('h1')?.focus(); } });
   $('contacts').innerHTML = [
     C.PHONE && `<a href="tel:${esc(C.PHONE.replace(/[^\d+]/g, ''))}">Call or text ${esc(C.PHONE)}</a>`,
     C.VIBER && `<a href="viber://chat?number=${encodeURIComponent('+63' + C.VIBER.replace(/\D/g, '').slice(-10))}">Message us on Viber</a>`,
     C.MESSENGER && `<a href="${esc(C.MESSENGER)}">Messenger</a>`,
     C.EMAIL && `<a href="mailto:${esc(C.EMAIL)}">${esc(C.EMAIL)}</a>`].filter(Boolean).join('');
 
-  const S = 'fill="#fff" stroke="#0d2c3a" stroke-width="3" stroke-linejoin="round"', L = 'fill="none" stroke="#0d2c3a" stroke-width="2.5" stroke-linecap="round"', A = 'fill="none" stroke="#3a9cc0" stroke-width="3" stroke-linecap="round"';
+  const S = 'fill="var(--white)" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"', L = 'fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round"', A = 'fill="none" stroke="var(--air)" stroke-width="3" stroke-linecap="round"';
   const TYPES = [
     ['window', 'Window type', 'Usa ka box sa bungbong', `<rect x="22" y="14" width="96" height="66" rx="5" ${S}/><path d="M32 26H84M32 36H84M32 46H84M32 56H84M32 66H84" ${L}/><path d="M92 14V80" ${L}/><circle cx="105" cy="34" r="6" ${L}/><circle cx="105" cy="56" r="6" ${L}/>`],
-    ['split', 'Split type', 'Taas nga unit, naay lain sa gawas', `<rect x="8" y="10" width="124" height="34" rx="7" ${S}/><path d="M18 34H122" ${L}/><path d="M36 54q-4 8-12 11M70 54v13M104 54q4 8 12 11" ${A}/><rect x="88" y="0" width="0" height="0"/>`],
+    ['split', 'Split type', 'Taas nga unit, naay lain sa gawas', `<rect x="8" y="10" width="124" height="34" rx="7" ${S}/><path d="M18 34H122" ${L}/><path d="M36 54q-4 8-12 11M70 54v13M104 54q4 8 12 11" ${A}/>`],
     ['floor', 'Floor type', 'Stands on the floor', `<rect x="44" y="4" width="52" height="86" rx="6" ${S}/><path d="M52 16H88M52 24H88M52 32H88" ${L}/><path d="M44 42H96M56 76H84" ${L}/><circle cx="70" cy="54" r="4" ${L}/>`],
     ['cassette', 'Cassette', 'Square, sa kisame', `<path d="M6 22H134" ${L}/><path d="M36 22H104L124 58H16Z" ${S}/><path d="M50 32H90L100 48H40Z" ${L}/><path d="M34 68q-4 8-12 11M70 68v13M106 68q4 8 12 11" ${A}/>`]
   ];
@@ -57,10 +58,13 @@
     $('mixed').hidden = !many; if (!many) m.checked = false; $('mixhint').hidden = !m.checked;
   };
   $('inverter').addEventListener('change', drawInverter);
-  const drawTypes = () => {
-    $('types').innerHTML = TYPES.map(([k, n, d, svg]) => { const q = qty[k] || 0, p = C.FROM_PRICE[k];
-      return `<div class="type ${q ? 'on' : ''}"><button type="button" data-add="${k}" aria-pressed="${!!q}"><svg viewBox="0 0 140 92" aria-hidden="true">${svg}</svg><b>${n}</b><small>${d}</small>${p ? `<small>From ${peso(p)}</small>` : ''}</button>
-      <div class="qty"><button type="button" data-q="${k}" data-d="-1" aria-label="Less ${n}" ${q ? '' : 'disabled'}>−</button><span aria-live="polite">${q}</span><button type="button" data-q="${k}" data-d="1" aria-label="Add ${n}">+</button></div></div>`; }).join('');
+  $('types').innerHTML = TYPES.map(([k, n, d, svg]) => { const p = C.FROM_PRICE[k];
+      return `<div class="type" data-type="${k}"><button type="button" data-add="${k}" aria-pressed="false"><svg viewBox="0 0 140 92" aria-hidden="true">${svg}</svg><b>${n}</b><small>${d}</small>${p ? `<small>From ${peso(p)}</small>` : ''}</button>
+      <div class="qty"><button type="button" data-q="${k}" data-d="-1" aria-label="Less ${n}" disabled>−</button><span aria-live="polite">0</span><button type="button" data-q="${k}" data-d="1" aria-label="Add ${n}">+</button></div></div>`; }).join('');
+  const drawTypes = () => { // i-update lang, huwag buuin ulit, para mabasa ng screen reader ang bagong bilang
+    document.querySelectorAll('.type').forEach(t => { const q = qty[t.dataset.type] || 0, out = t.querySelector('.qty span');
+      t.classList.toggle('on', !!q); t.firstElementChild.setAttribute('aria-pressed', !!q);
+      t.querySelector('[data-d="-1"]').disabled = !q; if (out.textContent !== String(q)) out.textContent = q; });
     drawInverter();
   };
   drawTypes();
@@ -69,18 +73,18 @@
     const sel = b.dataset.add ? `[data-add=${b.dataset.add}]` : `[data-q=${b.dataset.q}][data-d="${b.dataset.d}"]`;
     if (b.dataset.add) qty[b.dataset.add] = qty[b.dataset.add] ? 0 : 1;
     else qty[b.dataset.q] = Math.max(0, Math.min(20, (qty[b.dataset.q] || 0) + Number(b.dataset.d)));
-    drawTypes(); $('formerr').textContent = ''; const n = $('types').querySelector(sel); (n.disabled ? n.closest('.type').firstElementChild : n).focus();
+    drawTypes(); clear('types'); const n = $('types').querySelector(sel); (n.disabled ? n.closest('.type').firstElementChild : n).focus();
   });
   const service = () => document.querySelector('[name=service]:checked').value;
   $('service').addEventListener('change', () => { $('issues').hidden = service() === 'Cleaning'; });
 
   const drawThumbs = () => { $('thumbs').innerHTML = photos.map((p, i) => `<div class="thumb"><img src="${p}" alt="Aircon picture ${i + 1}"><button type="button" data-x="${i}" aria-label="Remove picture ${i + 1}">Remove</button></div>`).join('');
     $('photos').closest('.drop').hidden = photos.length >= 3; };
-  $('thumbs').addEventListener('click', e => { const x = e.target.dataset.x; if (x != null) { photos.splice(x, 1); drawThumbs(); } });
+  $('thumbs').addEventListener('click', e => { const x = e.target.dataset.x; if (x != null) { photos.splice(x, 1); drawThumbs(); ($('thumbs').querySelector('button') || $('photos')).focus(); } });
   $('photos').addEventListener('change', async e => {
     const files = [...e.target.files]; e.target.value = ''; $('formerr').textContent = '';
     for (const f of files.slice(0, 3 - photos.length)) { try { photos.push(await shrink(f)); } catch (x) { $('formerr').textContent = x.message; } }
-    drawThumbs();
+    drawThumbs(); if (photos.length) { clear('types'); clear('inverter'); }
   });
 
   // ---------- saan ipapadala ang quotation ----------
@@ -93,24 +97,35 @@
   $('msgr').hidden = !C.MESSENGER;
   $('channel').addEventListener('change', drawChannel);
 
+  // Ang error ay nasa tabi mismo ng field, hindi lang sa ibaba ng form.
+  const GROUPS = ['types', 'inverter', 'channel'];
+  function clear(id) { const p = $('e-' + id); if (!p) return; p.remove(); const t = GROUPS.includes(id) ? $(id).closest('fieldset') : $(id); t.removeAttribute('aria-invalid'); t.removeAttribute('aria-describedby'); if (!document.querySelector('#form .err[id^=e-]')) $('formerr').textContent = ''; }
+  function flag(id, msg) {
+    clear(id); const el = $(id), group = GROUPS.includes(id), p = document.createElement('p');
+    p.className = 'err'; p.id = 'e-' + id; p.textContent = msg;
+    if (group) { el.before(p); el.closest('fieldset').setAttribute('aria-describedby', p.id); }
+    else { el.closest('.field').after(p); el.setAttribute('aria-invalid', 'true'); el.setAttribute('aria-describedby', p.id); }
+    return group ? el.querySelector('label:not([hidden]) input, button') : el;
+  }
+
   function check() {
     const bad = [];
-    const need = (id, ok, msg) => { $(id).setAttribute('aria-invalid', !ok); if (!ok) bad.push([$(id), msg]); };
+    const need = (id, ok, msg) => { clear(id); if (!ok) bad.push(flag(id, msg)); };
     const units = TYPES.filter(t => qty[t[0]]);
-    if (!units.length && !photos.length) bad.push([$('types').querySelector('button'), 'Please choose your aircon type or add a picture.']);
-    if (units.length && !inverter()) bad.push([$('inverter').querySelector('input'), 'Please choose if your aircon is inverter. Pwede ra “Not sure”.']);
+    need('types', units.length || photos.length, 'Please choose your aircon type or add a picture.');
+    need('inverter', !units.length || inverter(), 'Please choose if your aircon is inverter. Pwede ra “Not sure”.');
+    need('channel', channel(), 'Please choose where we will send your quotation.');
+    need('email', channel() !== 'Email' || /^\S+@\S+\.\S+$/.test($('email').value.trim()), 'Please enter a correct email.');
     need('name', $('name').value.trim(), 'Please enter your name.');
-    if (!channel()) bad.push([$('channel').querySelector('label:not([hidden]) input'), 'Please choose where we will send your quotation.']);
-    if (channel() === 'Email') need('email', /^\S+@\S+\.\S+$/.test($('email').value.trim()), 'Please enter a correct email.');
     need('phone', /^(0|63)?9\d{9}$/.test($('phone').value.replace(/\D/g, '')), 'Please enter a correct mobile number, like 0917 123 4567.');
     need('address', $('address').value.trim(), 'Please enter the address, asa moadto ang team.');
     return bad;
   }
-  $('form').addEventListener('input', e => { if (e.target.value) e.target.removeAttribute('aria-invalid'); });
+  $('form').addEventListener('input', e => { const t = e.target; if (t.value) clear(['inverter', 'channel'].includes(t.name) ? t.name : t.id); });
   $('form').addEventListener('submit', async e => {
     e.preventDefault(); const bad = check(), err = $('formerr');
-    err.textContent = bad.length ? bad.map(b => b[1]).join(' ') : '';
-    if (bad.length) { bad[0][0].focus(); return; }
+    err.textContent = bad.length ? (bad.length === 1 ? 'One item is missing or incorrect.' : bad.length + ' items are missing or incorrect.') + ' Please check the red text above.' : '';
+    if (bad.length) { bad[0].focus({ preventScroll: true }); document.querySelector('#form .err[id^=e-]').scrollIntoView({ block: 'center' }); return; }
     const brand = $('brand').value.trim(), issues = service() === 'Cleaning' ? [] : [...document.querySelectorAll('[name=issue]:checked')].map(i => i.value);
     const units = TYPES.filter(t => qty[t[0]]).map(t => qty[t[0]] + ' x ' + t[1]).concat(inverter() || []).join(', ') + (brand ? ' (' + brand + ')' : '');
     try {
@@ -128,16 +143,16 @@
 
   // ---------- views ----------
   function show(html, big) {
-    home.hidden = true; view.hidden = false;
+    home.hidden = $('cta').hidden = true; view.hidden = false;
     view.innerHTML = `<div class="sheet ${big ? 'big' : ''}">${html}</div>`;
-    const h = view.querySelector('h1'); if (h) { h.style.fontSize = 'clamp(2.1rem,5vw,3rem)'; h.tabIndex = -1; h.style.outline = 'none'; h.focus({ preventScroll: true }); }
+    const h = view.querySelector('h1'); if (h) { document.title = h.textContent + ' | ' + C.BUSINESS; h.tabIndex = -1; h.focus({ preventScroll: true }); }
     scrollTo({ top: 0, behavior: 'instant' });
   }
   const lines = rows => `<dl class="lines">${rows.filter(r => r[1]).map(([a, b, c]) => `<div class="${c || ''}"><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>`;
   const quoteLines = q => lines([...q.items.map(i => [i.label, peso(i.amount), 'amt']), ['Total', peso(q.total), 'amt total'], ...(q.status === 'For verification' && q.payNow < q.total ? [['Balance after the service', peso(q.total - q.payNow), 'amt']] : [])]);
 
   async function quotePage(id, token) {
-    show('<p>Opening your quotation…</p>');
+    show('<p role="status">Opening your quotation…</p>');
     let q; try { q = await api({ action: 'quote.get', id, token }); }
     catch (x) { return show(`<h1>We cannot open this quotation</h1><p>${esc(x.message)}</p><a class="btn ghost" href="#home">Back to home</a>`); }
     const sched = q.date ? day(q.date, LONG) + ', ' + q.time : '', info = lines([['Request', q.id], ['Service', q.service], ['Aircon', q.units], ['Address', q.address], ['Schedule', sched]]);
@@ -158,9 +173,9 @@
         ${accts(q)}</div>
         <ul class="rules">${q.payNow < q.total ? '<li>Pay the balance to the same account after the service, not cash to the team.</li>' : ''}<li>Pwede ilipat ang schedule once, basta tell us before the day of service.</li><li>If we cannot come, we return your full payment.</li></ul>
         <div class="photos"><div id="pthumb"></div><label class="drop"><input type="file" id="proof" accept="image/*"><span id="plabel">Upload your proof of payment (screenshot or picture)</span></label></div>
-        <label class="field">Reference number <small>Naa sa GCash or bank receipt</small><input id="payref" maxlength="60" autocomplete="off"></label></section>
+        <label class="field">Reference number <small>Optional. Naa sa GCash or bank receipt</small><input id="payref" maxlength="60" autocomplete="off"></label></section>
       <section><h2>Pick your schedule</h2><p>${late ? 'Puno na the next 2 working days. This is the earliest available.' : 'These are the open days within 2 working days after your payment.'}</p>
-        <div class="cal" id="cal"></div><div class="pick times" id="times" role="group" aria-label="Time"></div></section>
+        <div class="cal" id="cal" role="group" aria-label="Day"></div><div class="pick times" id="times" role="group" aria-label="Time"></div></section>
       <section><p class="err" id="payerr" role="alert"></p><button class="btn wide" id="paybtn">Send payment and book</button><p class="fine">We check the payment first, then we send your confirmation.</p></section>`);
 
     const drawCal = () => {
@@ -168,7 +183,7 @@
       let h = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => `<small>${d}</small>`).join('');
       for (let i = 0; i % 7 || addDay(start, i) <= last || i < 7; i++) {
         const d = addDay(start, i), o = days.find(x => x.date === d), free = o && o.times.some(t => t.open), first = !i || d.endsWith('-01');
-        h += `<button type="button" data-d="${d}" aria-pressed="${d === date}" aria-label="${day(d, LONG)}${free ? '' : ', not available'}" ${free ? '' : 'disabled'}>${+d.slice(8)}<i>${o && !free ? 'Full' : d === t0 ? 'Today' : first || free ? day(d, { month: 'short' }) : ''}</i></button>`;
+        h += `<button type="button" data-d="${d}" aria-pressed="${d === date}" ${free ? '' : 'disabled'}>${+d.slice(8)}<i>${o && !free ? 'Full' : d === t0 ? 'Today' : first || free ? day(d, { month: 'short' }) : ''}</i><span class="sr">, ${day(d, { weekday: 'long' })}${free ? '' : ', not available'}</span></button>`;
       }
       $('cal').innerHTML = h;
       $('times').innerHTML = date ? days.find(x => x.date === date).times.map(t => `<label><input type="radio" name="time" value="${t.time}" ${t.time === time ? 'checked' : ''} ${t.open ? '' : 'disabled'}><span>${t.time}${t.open ? '' : ' (not available)'}</span></label>`).join('') : '';
@@ -183,7 +198,7 @@
     };
     $('paybtn').onclick = async e => {
       const miss = [!proof && 'Please upload your proof of payment.', !(date && time) && 'Please pick a day and time.'].filter(Boolean);
-      $('payerr').textContent = miss.join(' '); if (miss.length) return;
+      $('payerr').textContent = miss.join(' '); if (miss.length) { (!proof ? $('proof') : $('times').querySelector('input:enabled') || $('cal').querySelector('button:enabled'))?.focus(); return; }
       try { await busy(e.target, 'Sending…', () => api({ action: 'quote.pay', id, token, proof, payRef: $('payref').value, date, time })); quotePage(id, token); }
       catch (x) {
         if (x.code === 'stale') return quotePage(id, token);
@@ -199,11 +214,13 @@
   const accts = q => q.payMethods.map(m => `<div class="acct"><span>${esc(m.name)}<b>${esc(m.number)}</b>${esc(m.holder)}</span><button type="button" class="btn small ghost" data-copy="${esc(m.number)}">Copy number</button></div>`).join('');
 
   function checkPage() {
-    show(`<h1>Check my quotation</h1><form id="find" novalidate style="padding:0;gap:18px"><label class="field">Request number <input id="fid" maxlength="12" placeholder="Example: AC1002" autocomplete="off"></label>
-      <label class="field">Mobile number <small>The one you used in your request</small><input id="fphone" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" placeholder="09XX XXX XXXX"></label><p class="err" role="alert"></p><button class="btn">Open my quotation</button></form>`);
+    show(`<h1>Check my quotation</h1><form id="find" novalidate style="padding:0;gap:18px"><label class="field">Request number <input id="fid" aria-describedby="finderr" maxlength="12" placeholder="Example: AC1002" autocomplete="off"></label>
+      <label class="field">Mobile number <small>The one you used in your request</small><input id="fphone" aria-describedby="finderr" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" placeholder="09XX XXX XXXX"></label><p class="err" id="finderr" role="alert"></p><button class="btn">Open my quotation</button></form>`);
     $('find').onsubmit = async e => {
       e.preventDefault(); const err = view.querySelector('.err'); err.textContent = '';
-      if (!/\d/.test($('fid').value) || $('fphone').value.replace(/\D/g, '').length < 10) { err.textContent = 'Please enter your request number and complete mobile number.'; return; }
+      const badId = !/\d/.test($('fid').value), badPh = $('fphone').value.replace(/\D/g, '').length < 10;
+      $('fid').setAttribute('aria-invalid', badId); $('fphone').setAttribute('aria-invalid', badPh);
+      if (badId || badPh) { $(badId ? 'fid' : 'fphone').focus(); err.textContent = 'Please enter your request number and complete mobile number.'; return; }
       try { const r = await busy(e.submitter || view.querySelector('.btn'), 'Please wait…', () => api({ action: 'quote.find', id: $('fid').value, phone: $('fphone').value })); location.hash = 'quote-' + r.id + '-' + r.token; }
       catch (x) { err.textContent = x.message; }
     };
@@ -220,7 +237,7 @@
   async function admin(flash, goTab) {
     if (window.DEMO) key = window.DEMO.key;
     if (!key) return login();
-    if (view.hidden || !$('list')) show('<p>Opening…</p>', true);
+    if (view.hidden || !$('list')) show('<p role="status">Opening…</p>', true);
     let d; try { d = await api({ action: 'admin.list', key }); } catch (x) { if (x.code === 'auth') { key = ''; try { localStorage.removeItem(KEY); } catch {} } return login(x.message); }
     try { if (!window.DEMO) localStorage.setItem(KEY, key); } catch {}
     const count = s => d.rows.filter(r => r.status === s).length;
@@ -230,7 +247,7 @@
     const paint = () => {
       const list = d.rows.filter(r => r.status === tab);
       show(`<h1>Requests</h1>${flash ? `<p class="note" role="status">${esc(flash)}</p>` : ''}
-        <div class="tabs">${TABS.map(([s, l]) => `<button type="button" data-tab="${s}" aria-pressed="${s === tab}">${l} (${count(s)})</button>`).join('')}</div>
+        <div class="tabs" role="group" aria-label="Request status">${TABS.map(([s, l]) => `<button type="button" data-tab="${s}" aria-pressed="${s === tab}">${l} (${count(s)})</button>`).join('')}</div>
         <div id="list">${list.map((r, i) => `<details class="req" data-id="${r.id}" ${i && !r.message ? '' : 'open'}><summary>${esc(r.name)}${r.message ? ' (message not sent yet)' : ''} <span>${esc(r.id)}, ${esc(r.service)}${r.date ? ', ' + day(r.date, { weekday: 'short', month: 'short', day: 'numeric' }) + ' ' + esc(r.time) : ''}</span></summary><div class="body">${card(r)}</div></details>`).join('') || '<p>No requests here.</p>'}</div>`, true);
     };
     const itemRow = (l, a) => `<div class="item"><input class="il" aria-label="Item" maxlength="120" value="${esc(l)}" placeholder="Item"><input class="ia" aria-label="Price" inputmode="decimal" value="${esc(a)}" placeholder="₱"></div>`;
@@ -238,11 +255,11 @@
       let h = lines([['Aircon', r.units || 'See picture'], ['Notes', r.notes], ['Send by', r.channel], ['Phone', r.phone], ['Email', r.email], ['Address', r.address], ['Received', r.created], ['Technician', r.technician]]);
       if (r.message) { // libre: galing sa sarili mong phone ang message
         const to = '+63' + r.phone.replace(/\D/g, '').slice(-10), go = { Viber: ['viber://chat?number=' + encodeURIComponent(to), 'Copy and open Viber'], SMS: ['sms:' + to + '?&body=' + encodeURIComponent(r.message), 'Open in text messages'], Messenger: ['https://business.facebook.com/latest/inbox', 'Copy and open Page inbox'] }[r.channel];
-        h = `<div class="send"><h3>Send this by ${esc(r.channel)}</h3><textarea readonly rows="${r.channel === 'SMS' ? 4 : 9}" aria-label="Message">${esc(r.message)}</textarea>${r.channel === 'SMS' ? `<p class="fine">${r.message.length} characters, ${r.message.length > 160 ? '2 texts' : '1 text'}. No link inside, because telcos block texts with links.</p>` : r.channel === 'Messenger' ? `<p class="fine">In your Page inbox, find the chat with ${esc(r.id)}.</p>` : ''}
+        h = `<div class="send"><h2>Send this by ${esc(r.channel)}</h2><textarea readonly rows="${r.channel === 'SMS' ? 4 : 9}" aria-label="Message">${esc(r.message)}</textarea>${r.channel === 'SMS' ? `<p class="fine">${r.message.length} characters, ${r.message.length > 160 ? '2 texts' : '1 text'}. No link inside, because telcos block texts with links.</p>` : r.channel === 'Messenger' ? `<p class="fine">In your Page inbox, find the chat with ${esc(r.id)}.</p>` : ''}
           <div class="acts"><a class="btn" href="${esc(go[0])}" data-copynow="${esc(r.message)}" ${r.channel === 'Messenger' ? 'target="_blank" rel="noopener"' : ''}>${go[1]}</a><button type="button" class="btn ghost" data-act="sent">Mark as sent</button></div></div>` + h;
       }
       if (r.photos) h += `<div class="shots">${r.photos.split('\n').map((u, i) => file(u, 'picture ' + (i + 1))).join('')}</div>`;
-      if (r.status === 'New' || r.status === 'Quoted') h += `<div><h3>${r.status === 'New' ? 'Create quotation' : 'Edit quotation'}</h3></div>
+      if (r.status === 'New' || r.status === 'Quoted') h += `<div><h2>${r.status === 'New' ? 'Create quotation' : 'Edit quotation'}</h2></div>
         <div class="items">${(r.items.length ? r.items : [{ label: r.service + (r.units ? ': ' + r.units : ''), amount: '' }]).map(i => itemRow(i.label, i.amount)).join('')}</div>
         <button type="button" class="link" data-act="additem">Add another item</button>
         <label class="field">Note to customer <small>Optional</small><textarea class="qn" rows="2" maxlength="600">${esc(r.quoteNote)}</textarea></label>`;
@@ -298,7 +315,7 @@
     if (h === 'admin') { tab = ''; return admin(); }
     if (h === 'check') return checkPage();
     if (h === 'thanks' && !view.hidden) return;
-    const was = home.hidden; home.hidden = false; view.hidden = true; view.innerHTML = '';
+    const was = home.hidden; home.hidden = $('cta').hidden = false; view.hidden = true; document.title = TITLE; view.innerHTML = '';
     if (was) { const t = h && h !== 'home' && $(h); t ? t.scrollIntoView() : scrollTo({ top: 0, behavior: 'instant' }); }
   }
   addEventListener('hashchange', route);

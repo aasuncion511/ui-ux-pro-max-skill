@@ -8,20 +8,22 @@
 <meta property="og:title" content="Aircon cleaning and repair in Cagayan de Oro">
 <meta property="og:description" content="Tell us your aircon type or send a picture. We will send your quotation.">
 <meta name="theme-color" content="#ffc21a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ffc21a'/%3E%3Crect x='4' y='8' width='24' height='9' rx='2.5' fill='%23fff' stroke='%230d2c3a' stroke-width='2'/%3E%3Cpath d='M9 21v4M16 21v5M23 21v4' stroke='%230b4a8f' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<a class="skip" href="#request">Skip to the request form</a>
+<a class="skip" id="skip" href="#request">Skip to main content</a>
+<noscript><p class="note">Please turn on JavaScript to send a request.</p></noscript>
 <header class="top">
-  <a class="logo" href="#home" data-biz></a>
-  <nav><a href="#how">How it works</a><a href="#faq">Questions</a><a href="#check">Check my quotation</a><a class="btn small" href="#request">Book now</a></nav>
+  <a class="logo" href="#home" data-biz>CDO Aircon Care</a>
+  <nav aria-label="Main"><a href="#how">How it works</a><a href="#faq">Questions</a><a href="#check">Check my quotation</a><a class="btn small" href="#request">Book now</a></nav>
 </header>
 
 <main id="home">
   <section class="hero">
     <div class="wrap">
       <div class="say">
-        <h1>Limpyo nga aircon, bugnaw nga balay.</h1>
+        <h1 lang="ceb">Limpyo nga aircon, bugnaw nga balay.</h1>
         <p>Aircon cleaning and repair for homes in Cagayan de Oro. Ingna lang mi unsa nga type imong aircon, or send a picture. We will send you the price.</p>
         <a class="btn" href="#request">Get a free quotation</a>
         <p class="fine">Walay bayad ang quotation. Mobayad ra ka if okay ka sa price.</p>
@@ -29,20 +31,20 @@
       </div>
       <div class="unit" aria-hidden="true">
         <svg viewBox="0 0 560 210">
-          <path d="M30 14H530Q546 14 546 30V146Q546 176 516 176H44Q14 176 14 146V30Q14 14 30 14Z" fill="#fff" stroke="#0d2c3a" stroke-width="5"/>
-          <path d="M16 34H544" stroke="#c4e6f2" stroke-width="7"/>
-          <path d="M52 30H508" stroke="#0d2c3a" stroke-width="3" stroke-linecap="round" stroke-dasharray="26 12"/>
-          <path d="M16 112H544" stroke="#0d2c3a" stroke-width="3"/>
-          <circle cx="500" cy="88" r="5" fill="#0b4a8f"/><path d="M462 88H484" stroke="#0d2c3a" stroke-width="4" stroke-linecap="round"/>
-          <path d="M42 128H518V152Q518 160 508 160H52Q42 160 42 152Z" fill="#0d2c3a"/>
-          <path d="M60 138H500" stroke="#3f6d80" stroke-width="3" stroke-dasharray="4 14"/>
-          <path class="louver" d="M38 150H522L506 184Q504 190 496 190H64Q56 190 54 184Z" fill="#fff" stroke="#0d2c3a" stroke-width="5" stroke-linejoin="round"/>
+          <path d="M30 14H530Q546 14 546 30V146Q546 176 516 176H44Q14 176 14 146V30Q14 14 30 14Z" fill="var(--white)" stroke="var(--ink)" stroke-width="5"/>
+          <path d="M16 34H544" stroke="var(--cool)" stroke-width="7"/>
+          <path d="M52 30H508" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-dasharray="26 12"/>
+          <path d="M16 112H544" stroke="var(--ink)" stroke-width="3"/>
+          <circle cx="500" cy="88" r="5" fill="var(--blue)"/><path d="M462 88H484" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/>
+          <path d="M42 128H518V152Q518 160 508 160H52Q42 160 42 152Z" fill="var(--ink)"/>
+          <path d="M60 138H500" stroke="var(--mute)" stroke-width="3" stroke-dasharray="4 14"/>
+          <path class="louver" d="M38 150H522L506 184Q504 190 496 190H64Q56 190 54 184Z" fill="var(--white)" stroke="var(--ink)" stroke-width="5" stroke-linejoin="round"/>
         </svg>
       </div>
     </div>
     <svg class="air" viewBox="0 0 1200 420" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M640 0H1080C1090 130 1140 220 1200 262V420H0V330C300 330 590 220 640 0Z" fill="#e3f4fa"/>
-      <g fill="none" stroke="#a9d9ea" stroke-width="5" stroke-linecap="round">
+      <path d="M640 0H1080C1090 130 1140 220 1200 262V420H0V330C300 330 590 220 640 0Z" fill="var(--ice)"/>
+      <g fill="none" stroke="var(--cool-2)" stroke-width="5" stroke-linecap="round">
         <path d="M720 30C690 190 520 300 250 352"/><path d="M800 40C780 230 640 330 430 380"/>
         <path d="M880 30C880 210 820 310 690 372"/><path d="M960 40C970 200 1000 290 1060 350"/>
       </g>
@@ -61,13 +63,13 @@
     </div>
   </section>
 
-  <section class="ice" id="request">
+  <section id="request">
     <div class="wrap">
       <form id="form" novalidate>
-        <div class="formhead"><h2>Request a quotation</h2><p>About 2 minutes lang. Wala pay bayran diri.</p></div>
+        <div class="formhead"><h2>Request a quotation</h2><p>About 2 minutes lang. Wala pay bayran diri. Please answer everything unless it says Optional.</p></div>
 
         <fieldset>
-          <legend>Unsa imong kailangan?</legend>
+          <legend lang="ceb">Unsa imong kailangan?</legend>
           <div class="pick" id="service">
             <label><input type="radio" name="service" value="Cleaning" checked><span>Cleaning</span></label>
             <label><input type="radio" name="service" value="Repair"><span>Repair</span></label>
@@ -76,7 +78,7 @@
         </fieldset>
 
         <fieldset id="issues" hidden>
-          <legend>Unsa ang problema sa aircon?</legend>
+          <legend lang="ceb">Unsa ang problema sa aircon?</legend>
           <div class="pick chips">
             <label><input type="checkbox" name="issue" value="Dili bugnaw"><span>Dili bugnaw</span></label>
             <label><input type="checkbox" name="issue" value="Leaking water"><span>Leaking water</span></label>
@@ -102,7 +104,7 @@
             <label><input type="radio" name="inverter" value="Not sure if inverter"><span>Not sure</span></label>
           </div>
           <p class="note" id="mixhint" hidden>Please tell us below which unit is inverter. Example: split type sa kwarto, inverter.</p>
-          <label class="field">Brand or HP, if you know it <input id="brand" maxlength="80" placeholder="Example: Carrier, 1.5 HP"></label>
+          <label class="field">Brand or HP <small>Optional</small><input id="brand" maxlength="80" placeholder="Example: Carrier, 1.5 HP"></label>
         </fieldset>
 
         <fieldset>
@@ -127,8 +129,8 @@
         <fieldset>
           <legend>Your details</legend>
           <div class="two">
-            <label class="field">Name <input id="name" autocomplete="name" maxlength="80" required></label>
-            <label class="field">Mobile number <input id="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" placeholder="09XX XXX XXXX" required></label>
+            <div class="cell"><label class="field">Name <input id="name" autocomplete="name" maxlength="80" required></label></div>
+            <div class="cell"><label class="field">Mobile number <input id="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" placeholder="09XX XXX XXXX" required></label></div>
           </div>
           <label class="field">Address in Cagayan de Oro <small>Include your barangay and a landmark</small><input id="address" autocomplete="street-address" maxlength="300" required></label>
           <label class="field">Anything else we should know? <small>Optional</small><textarea id="notes" rows="3" maxlength="800" placeholder="Example: naa sa 2nd floor, taas ang pagka-install"></textarea></label>
@@ -159,7 +161,7 @@
 
   <section class="trust">
     <div class="wrap">
-      <h2>Kabalo ka kinsa ang moadto sa inyong balay</h2>
+      <h2 lang="ceb">Kabalo ka kinsa ang moadto sa inyong balay</h2>
       <div>
         <p><b>Price first.</b> Klaro ang presyo in writing. Walay surprise.</p>
         <p><b>Name of the technician.</b> Naa sa confirmation message, before the team arrives.</p>
@@ -173,27 +175,27 @@
       <h2>Questions</h2>
       <div>
         <details open><summary>Tagpila ang aircon cleaning?</summary><p>It depends on the type, size and number of units, ug kung lisod ba abuton. Mao nga quotation sa una, so you know the exact price before you pay.</p></details>
-        <details><summary>Pwede ba ugma dayon?</summary><p>Yes, if there is still an open slot. The calendar in your quotation shows the open times for the next 2 working days. If fully booked na, it shows the earliest available day.</p></details>
+        <details><summary lang="ceb">Pwede ba ugma dayon?</summary><p>Yes, if there is still an open slot. The calendar in your quotation shows the open times for the next 2 working days. If fully booked na, it shows the earliest available day.</p></details>
         <details><summary>Wala ko kabalo unsa nga type akong aircon.</summary><p>Walang problema. Take a picture of the whole aircon and add it to the form. Kung naay sticker sa kilid, include that too.</p></details>
         <details><summary>Unsaon kung guba, and I don’t know the problem?</summary><p>We quote the check-up first. Once the technician finds the problem, we give you a separate quotation for the repair. Ikaw gihapon ang mag-decide.</p></details>
-        <details><summary>Kanus-a ko mobayad?</summary><p>Only if okay ka sa quotation. 50% downpayment para ma-book imong schedule, then pay the balance after the service. Same GCash account, not cash to the team. The payment details are in your quotation. We check the downpayment first, then confirm your schedule.</p></details>
+        <details><summary lang="ceb">Kanus-a ko mobayad?</summary><p>Only if okay ka sa quotation. 50% downpayment para ma-book imong schedule, then pay the balance after the service. Same GCash account, not cash to the team. The payment details are in your quotation. We check the downpayment first, then confirm your schedule.</p></details>
         <details><summary>Pwede ba ilipat ang schedule?</summary><p>Yes, once, basta tell us before the day of service. Kung kami ang dili makaadto, we return your full downpayment.</p></details>
       </div>
     </div>
   </section>
 
+</main>
+
+<main id="view" hidden></main>
   <footer>
     <div class="wrap">
-      <h2>Init na ba sa balay?</h2>
+      <div id="cta"><h2 lang="ceb">Init na ba sa balay?</h2>
       <a class="btn" href="#request">Get a free quotation</a>
-      <p><a class="dark" href="#check">Check my quotation</a></p>
+      <p><a class="dark" href="#check">Check my quotation</a></p></div>
       <p id="contacts"></p>
       <p class="fine"><span data-biz></span>, Cagayan de Oro City</p>
     </div>
   </footer>
-</main>
-
-<main id="view" hidden></main>
 <script src="config.js"></script>
 <script src="app.js"></script>
 </body>
