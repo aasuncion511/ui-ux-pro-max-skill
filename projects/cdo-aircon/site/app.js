@@ -38,7 +38,8 @@
   document.querySelectorAll('[data-biz]').forEach(e => e.textContent = C.BUSINESS);
   document.title = C.BUSINESS + ' | Aircon cleaning and repair in Cagayan de Oro';
   $('contacts').innerHTML = [
-    C.PHONE && `<a href="tel:${esc(C.PHONE.replace(/[^\d+]/g, ''))}">${esc(C.PHONE)}</a>`,
+    C.PHONE && `<a href="tel:${esc(C.PHONE.replace(/[^\d+]/g, ''))}">Call or text ${esc(C.PHONE)}</a>`,
+    C.VIBER && `<a href="viber://chat?number=${encodeURIComponent('+63' + C.VIBER.replace(/\D/g, '').slice(-10))}">Message us on Viber</a>`,
     C.MESSENGER && `<a href="${esc(C.MESSENGER)}">Messenger</a>`,
     C.EMAIL && `<a href="mailto:${esc(C.EMAIL)}">${esc(C.EMAIL)}</a>`].filter(Boolean).join('');
 

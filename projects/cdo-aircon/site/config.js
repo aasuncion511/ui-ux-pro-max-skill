@@ -3,6 +3,7 @@ window.CONFIG = {
   API_URL: '',                       // i-paste ang Web app URL mula sa Apps Script (nagtatapos sa /exec)
   BUSINESS: 'CDO Aircon Care',
   PHONE: '',                         // hal. '0917 123 4567' (blangko = hindi lalabas)
+  VIBER: '',                         // hal. '0917 123 4567' (blangko = hindi lalabas)
   MESSENGER: '',                     // hal. 'https://m.me/pangalan-ng-page'. Kapag may laman, lalabas ang Messenger sa form
   EMAIL: '',
   // "From ₱___" sa ilalim ng bawat klase ng aircon. null = hindi lalabas.
