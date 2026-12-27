@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="fil">
+<head>
+<meta charset="utf-8">
+<title>Fresh Start Aircon</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Aircon cleaning at repair para sa mga bahay sa Cagayan de Oro. Mag-request online, kumuha ng quotation sa email, at pumili ng schedule.">
+<meta property="og:title" content="Aircon cleaning at repair sa Cagayan de Oro">
+<meta property="og:description" content="Sabihin ang klase ng aircon o magpadala ng picture. Ie-email namin ang quotation.">
+<meta name="theme-color" content="#ffc21a">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#request">Diretso sa request form</a>
+<header class="top">
+  <a class="logo" href="#home" data-biz></a>
+  <nav><a href="#paano">Paano</a><a href="#tanong">Mga tanong</a><a class="btn small" href="#request">Mag-request</a></nav>
+</header>
+
+<main id="home">
+  <section class="hero">
+    <div class="wrap">
+      <div class="say">
+        <h1>Limpyo nga aircon, bugnaw nga balay.</h1>
+        <p>Aircon cleaning at repair para sa mga bahay sa Cagayan de Oro. Sabihin lang kung anong klase ang aircon mo o magpadala ng picture. Ie-email namin ang quotation.</p>
+        <a class="btn" href="#request">Humingi ng quotation</a>
+        <p class="fine">Libre ang quotation. Walang bayad hangga't hindi ka pumapayag sa presyo.</p>
+      </div>
+      <div class="unit" aria-hidden="true">
+        <svg viewBox="0 0 560 210">
+          <path d="M30 14H530Q546 14 546 30V146Q546 176 516 176H44Q14 176 14 146V30Q14 14 30 14Z" fill="#fff" stroke="#0d2c3a" stroke-width="5"/>
+          <path d="M16 34H544" stroke="#c4e6f2" stroke-width="7"/>
+          <path d="M52 30H508" stroke="#0d2c3a" stroke-width="3" stroke-linecap="round" stroke-dasharray="26 12"/>
+          <path d="M16 112H544" stroke="#0d2c3a" stroke-width="3"/>
+          <circle cx="500" cy="88" r="5" fill="#0b4a8f"/><path d="M462 88H484" stroke="#0d2c3a" stroke-width="4" stroke-linecap="round"/>
+          <path d="M42 128H518V152Q518 160 508 160H52Q42 160 42 152Z" fill="#0d2c3a"/>
+          <path d="M60 138H500" stroke="#3f6d80" stroke-width="3" stroke-dasharray="4 14"/>
+          <path class="louver" d="M38 150H522L506 184Q504 190 496 190H64Q56 190 54 184Z" fill="#fff" stroke="#0d2c3a" stroke-width="5" stroke-linejoin="round"/>
+        </svg>
+      </div>
+    </div>
+    <svg class="air" viewBox="0 0 1200 420" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M640 0H1080C1090 130 1140 220 1200 262V420H0V330C300 330 590 220 640 0Z" fill="#e3f4fa"/>
+      <g fill="none" stroke="#a9d9ea" stroke-width="5" stroke-linecap="round">
+        <path d="M720 30C690 190 520 300 250 352"/><path d="M800 40C780 230 640 330 430 380"/>
+        <path d="M880 30C880 210 820 310 690 372"/><path d="M960 40C970 200 1000 290 1060 350"/>
+      </g>
+    </svg>
+  </section>
+
+  <section class="ice" id="paano">
+    <div class="wrap">
+      <h2>Apat na hakbang lang</h2>
+      <ol class="steps">
+        <li><h3>Mag-request</h3><p>Piliin ang klase ng aircon o magpadala ng picture.</p></li>
+        <li><h3>Tanggapin ang quotation</h3><p>Ie-email namin ang presyo. Ikaw ang magpapasya.</p></li>
+        <li><h3>Magbayad</h3><p>Kung okay sa iyo, magbayad at ipadala ang resibo gamit ang link sa email.</p></li>
+        <li><h3>Pumili ng schedule</h3><p>May bakanteng oras kinabukasan o sa susunod na araw, depende sa availability ng team.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="ice" id="request">
+    <div class="wrap">
+      <form id="form" novalidate>
+        <div class="formhead"><h2>Request para sa quotation</h2><p>Mga 2 minuto lang. Wala pang babayaran dito.</p></div>
+
+        <fieldset>
+          <legend>Ano ang kailangan mo?</legend>
+          <div class="pick" id="service">
+            <label><input type="radio" name="service" value="Cleaning" checked><span>Cleaning</span></label>
+            <label><input type="radio" name="service" value="Repair"><span>Repair</span></label>
+            <label><input type="radio" name="service" value="Check-up"><span>Hindi ako sigurado</span></label>
+          </div>
+        </fieldset>
+
+        <fieldset id="issues" hidden>
+          <legend>Ano ang napapansin mo?</legend>
+          <div class="pick chips">
+            <label><input type="checkbox" name="issue" value="Hindi lumalamig"><span>Hindi lumalamig</span></label>
+            <label><input type="checkbox" name="issue" value="Tumutulo"><span>Tumutulo</span></label>
+            <label><input type="checkbox" name="issue" value="Maingay"><span>Maingay</span></label>
+            <label><input type="checkbox" name="issue" value="Ayaw umandar"><span>Ayaw umandar</span></label>
+            <label><input type="checkbox" name="issue" value="May amoy"><span>May amoy</span></label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Anong klase ang aircon mo, at ilan?</legend>
+          <p class="hint">Pindutin ang kamukha ng aircon mo. Puwedeng higit sa isang klase.</p>
+          <div class="types" id="types"></div>
+          <label class="field">Brand o HP, kung alam mo <input id="brand" maxlength="80" placeholder="Hal. Carrier, 1.5 HP"></label>
+        </fieldset>
+
+        <fieldset>
+          <legend>O magpadala ng picture</legend>
+          <p class="hint">Kung hindi mo alam ang klase, picture na lang. Hanggang 3 pictures.</p>
+          <div class="photos"><div id="thumbs"></div>
+            <label class="drop"><input type="file" id="photos" accept="image/*" multiple><span>Magdagdag ng picture</span></label></div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Saan namin ipapadala ang quotation?</legend>
+          <div class="two">
+            <label class="field">Pangalan <input id="name" autocomplete="name" maxlength="80" required></label>
+            <label class="field">Mobile number <input id="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" placeholder="09XX XXX XXXX" required></label>
+          </div>
+          <label class="field">Email <small>Dito darating ang quotation</small><input id="email" type="email" autocomplete="email" maxlength="120" required></label>
+          <label class="field">Address sa Cagayan de Oro <small>Kasama ang barangay at landmark</small><input id="address" autocomplete="street-address" maxlength="300" required></label>
+          <label class="field">May iba pa bang dapat naming malaman? <small>Hindi kailangan</small><textarea id="notes" rows="3" maxlength="800" placeholder="Hal. nasa 2nd floor, mataas ang pagkakabit"></textarea></label>
+          <input class="hp" id="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+        </fieldset>
+
+        <p class="err" id="formerr" role="alert"></p>
+        <button class="btn wide" id="send">Ipadala ang request</button>
+        <p class="fine">Gagamitin lang namin ang detalye mo para sa quotation at sa service.</p>
+      </form>
+    </div>
+  </section>
+
+  <section class="does">
+    <div class="wrap">
+      <div>
+        <h2>Cleaning</h2>
+        <p>Para sa aircon na gumagana pa pero mahina na ang buga, may amoy, o matagal nang hindi nalilinis.</p>
+        <ul><li>Linis ng filter at takip</li><li>Hugas ng coil at blower</li><li>Linis ng drain para hindi tumulo</li><li>Outdoor unit para sa split type</li><li>Test ng lamig bago umalis ang team</li></ul>
+      </div>
+      <div>
+        <h2>Repair</h2>
+        <p>Para sa aircon na hindi lumalamig, tumutulo, maingay, o ayaw nang umandar.</p>
+        <ul><li>Check-up para makita ang totoong sira</li><li>Paliwanag kung ano ang kailangang gawin</li><li>Hiwalay na quotation kung may papalitang piyesa</li><li>Walang gagawing dagdag na trabaho nang hindi ka pumapayag</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="faq" id="tanong">
+    <div class="wrap">
+      <h2>Mga tanong</h2>
+      <div>
+        <details open><summary>Magkano ang aircon cleaning?</summary><p>Depende sa klase, laki, at dami ng aircon, at kung gaano kahirap abutin. Kaya quotation muna ang ipinapadala namin, para alam mo ang eksaktong presyo bago ka magbayad.</p></details>
+        <details><summary>Puwede bang bukas na agad?</summary><p>Oo, kung may bakante pa. Pagkatapos mong magbayad, makikita mo sa calendar ang mga bukas na oras sa susunod na 2 araw ng trabaho. Kung puno na, ipapakita ang pinakamaagang bakante.</p></details>
+        <details><summary>Hindi ko alam kung anong klase ang aircon ko.</summary><p>Walang problema. Kumuha ng picture ng buong aircon at i-upload sa form. Kung may sticker sa gilid, isama na rin.</p></details>
+        <details><summary>Paano kung repair at hindi pa alam ang sira?</summary><p>Check-up muna ang iku-quote namin. Kapag nakita na ng technician ang sira, magbibigay kami ng hiwalay na quotation para sa repair.</p></details>
+        <details><summary>Kailan ako magbabayad?</summary><p>Kapag natanggap mo na ang quotation at okay sa iyo ang presyo. Nasa link sa email ang payment details. Iche-check muna namin ang bayad bago i-confirm ang schedule.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="wrap">
+      <h2>Mainit na ba sa bahay?</h2>
+      <a class="btn" href="#request">Humingi ng quotation</a>
+      <p id="contacts"></p>
+      <p class="fine"><span data-biz></span>, Cagayan de Oro City</p>
+    </div>
+  </footer>
+</main>
+
+<main id="view" hidden></main>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
