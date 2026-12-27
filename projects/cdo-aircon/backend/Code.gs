@@ -26,7 +26,7 @@ var SETTINGS = {
 var TZ = 'Asia/Manila';
 var COLS = ['id', 'created', 'status', 'name', 'phone', 'email', 'address', 'service', 'units', 'notes',
   'photos', 'items', 'total', 'payNow', 'quoteNote', 'quotedOn', 'validUntil', 'payRef', 'proof', 'paidOn',
-  'date', 'time', 'technician', 'eventId', 'token', 'channel', 'message'];
+  'date', 'time', 'technician', 'eventId', 'token', 'channel', 'message', 'moves'];
 var CHANNELS = ['Messenger', 'Viber', 'SMS', 'Email']; // Email lang ang automatic. Ang iba ay ipapadala mo mula sa phone mo: libre.
 var ST = { NEW: 'New', QUOTED: 'Quoted', VERIFY: 'For verification', CONFIRMED: 'Confirmed', DONE: 'Done', CANCELLED: 'Cancelled' };
 
@@ -118,12 +118,13 @@ var ACTIONS = {
     var v = {
       id: r.id, status: r.status, name: r.name, address: r.address, service: r.service, units: r.units,
       items: items_(r), total: Number(r.total), payNow: Number(r.payNow), note: r.quoteNote, validUntil: r.validUntil,
-      date: r.date, time: r.time
+      date: r.date, time: r.time, moved: !!r.moves
     };
     if (r.status === ST.QUOTED) {
       v.expired = r.validUntil < now_('yyyy-MM-dd');
       if (!v.expired) { v.payMethods = SETTINGS.PAY_METHODS; v.schedule = schedule_(); }
     }
+    if (r.status === ST.CONFIRMED) v.payMethods = SETTINGS.PAY_METHODS; // para sa balance
     return v;
   },
 
@@ -194,29 +195,38 @@ var ACTIONS = {
   },
 
   'admin.confirm': function (b) {
-    var r = byId_(b.id);
-    if (r.status !== ST.VERIFY) fail_('This is not waiting for payment checking.');
+    var r = byId_(b.id), again = r.status === ST.CONFIRMED; // again = inilipat ang confirmed na booking
+    if (r.status !== ST.VERIFY && !again) fail_('This is not waiting for payment checking.');
     if (!/^\d{4}-\d\d-\d\d$/.test(b.date) || SETTINGS.SLOTS.indexOf(b.time) < 0) fail_('Please check the date and time.');
     if (taken_(b.date, b.time, r.id) >= SETTINGS.TEAMS) fail_('There is already a booking at that time.');
     var moved = b.date !== r.date || b.time !== r.time;
-    r.date = b.date; r.time = b.time; r.technician = text_(b.technician, 80);
-    if (!r.technician) fail_('Add the technician’s name. The website promises it to the customer.');
+    var tech = text_(b.technician, 80);
+    if (!tech) fail_('Add the technician’s name. The website promises it to the customer.');
+    if (again && !moved && tech === r.technician) fail_('Nothing changed yet. Pick a new date, time or technician.');
+    if (again && moved) r.moves = String(Number(r.moves || 0) + 1);
+    r.date = b.date; r.time = b.time; r.technician = tech;
+    var old = r.eventId;
     var start = Utilities.parseDate(r.date + ' ' + r.time, TZ, 'yyyy-MM-dd h:mm a');
     r.eventId = CalendarApp.getDefaultCalendar().createEvent(r.id + ' ' + r.service + ': ' + r.name, start,
       new Date(start.getTime() + SETTINGS.SLOT_MINUTES * 60000), {
         location: r.address,
-        description: [r.units, r.notes, 'Phone: ' + r.phone, 'Team: ' + r.technician, 'Balance to collect: ' + peso_(balance_(r))].filter(String).join('\n')
+        description: [r.units, r.notes, 'Phone: ' + r.phone, 'Team: ' + r.technician, 'Balance (GCash to the office, not cash to the team): ' + peso_(balance_(r))].filter(String).join('\n')
       }).getId();
+    if (old) { var ev = CalendarApp.getDefaultCalendar().getEventById(old); if (ev) ev.deleteEvent(); }
     r.status = ST.CONFIRMED;
     write_(r);
     var balance = balance_(r);
-    var lines = ['Hi ' + r.name + ',', 'Confirmed na! We received your ' + (balance > 0 ? 'downpayment' : 'payment') + ' and your schedule is set.'];
-    if (moved) lines.push('We changed the time based on the team’s availability. Please reply right away kung dili ka available.');
+    var lines = ['Hi ' + r.name + ',', again ? 'Your booking is updated. Please check the new details.' : 'Confirmed na! We received your ' + (balance > 0 ? 'downpayment' : 'payment') + ' and your schedule is set.'];
+    if (moved && !again) lines.push('We changed the time based on the team’s availability. Please reply right away kung dili ka available.');
     lines.push(['Schedule', when_(r)], ['Address', r.address]);
     lines.push(['Technician', r.technician]);
-    if (balance > 0) lines.push(['Balance after the service', peso_(balance)]);
+    if (balance > 0) {
+      lines.push(['Balance after the service', peso_(balance)]);
+      lines.push('Please pay the balance by ' + SETTINGS.PAY_METHODS.map(function (m) { return m.name + ' ' + m.number + ' (' + m.holder + ')'; }).join(' or ') + ', not cash to the team.');
+    }
+    if (!r.moves) lines.push('Need to move the schedule? You can move it once, basta tell us before the day of service.');
     lines.push('Before the team arrives: palihug move things away from under the aircon, and make sure there is water and an outlet nearby.');
-    return { warning: tell_(r, 'Confirmed: ' + when_(r) + ' (' + r.id + ')', lines, '', 'Confirmed na, ' + r.id + '. ' + when_(r) + '. Technician: ' + r.technician.slice(0, 25) + (balance > 0 ? '. Balance after service: ' + peso_(balance) + '. Salamat!' : '. Palihug clear the area under the aircon. Salamat!')) ? '' : 'Confirmed, but the email was not sent. Please call the customer.' };
+    return { warning: tell_(r, (again ? 'New schedule: ' : 'Confirmed: ') + when_(r) + ' (' + r.id + ')', lines, '', (again ? 'New schedule, ' : 'Confirmed na, ') + r.id + '. ' + when_(r) + '. Technician: ' + r.technician.slice(0, 25) + (balance > 0 ? '. Balance after service: ' + peso_(balance) + ' by GCash' + '. Salamat!' : '. Palihug clear the area under the aircon. Salamat!')) ? '' : 'Confirmed, but the email was not sent. Please call the customer.' };
   },
 
   'admin.reject': function (b) {

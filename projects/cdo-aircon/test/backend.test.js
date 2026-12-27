@@ -88,7 +88,7 @@ test('50% downpayment: nakikita sa quotation, confirmation at calendar; puwede p
   ok(pay(g, q, '2026-12-29', '1:00 PM'));
   ok(g.call({ action: 'admin.confirm', key: g.key, id: q.id, date: '2026-12-29', time: '1:00 PM', technician: 'Jun' }));
   assert.match(g.store.mails.at(-1).body, /downpayment[\s\S]*Balance after the service: ₱1,250/);
-  assert.match(Object.values(g.store.events)[0].description, /Balance to collect: ₱1,250/);
+  assert.match(Object.values(g.store.events)[0].description, /not cash to the team\): ₱1,250/);
   const f = boot('2026-12-28T10:00:00+08:00', { settings: { PAY_PERCENT: 100 } });
   assert.equal(ok(f.call({ action: 'quote.get', ...quoted(f) })).payNow, 2500);
   assert.doesNotMatch(f.store.mails.at(-1).body, /Downpayment|Balance/);
@@ -123,6 +123,20 @@ test('Check my quotation: kailangan ang tamang mobile number; Email channel: kai
   assert.equal(g.call({ action: 'quote.find', id: q.id, phone: '' }).code, 'missing');
   assert.equal(g.call({ ...REQ, email: '' }).ok, false);
   assert.equal(g.call({ ...REQ, channel: 'Fax' }).ok, false);
+});
+test('ilipat ang confirmed na booking: isang calendar event lang, bakante ulit ang dating oras, may bilang', () => {
+  const g = boot('2026-12-28T10:00:00+08:00'); const q = quoted(g);
+  ok(pay(g, q, '2026-12-29', '1:00 PM'));
+  const c = (date, time, technician) => g.call({ action: 'admin.confirm', key: g.key, id: q.id, date, time, technician });
+  ok(c('2026-12-29', '1:00 PM', 'Jun'));
+  assert.equal(c('2026-12-29', '1:00 PM', 'Jun').ok, false);
+  ok(c('2026-12-30', '8:00 AM', 'Jun'));
+  assert.equal(Object.keys(g.store.events).length, 1);
+  assert.match(g.store.mails.at(-1).body, /updated[\s\S]*Dec 30/); assert.doesNotMatch(g.store.mails.at(-1).body, /move it once/);
+  const r = ok(g.call({ action: 'admin.list', key: g.key })).rows.find(x => x.id === q.id);
+  assert.equal(r.moves, '1'); assert.equal(r.status, 'Confirmed');
+  const q2 = quoted(g); ok(pay(g, q2, '2026-12-29', '1:00 PM'));
+  assert.equal(c('2026-12-29', '1:00 PM', 'Jun').ok, false);
 });
 test('cancel: natatanggal sa calendar', () => {
   const g = boot('2026-12-28T10:00:00+08:00'); const q = quoted(g); ok(pay(g, q, '2026-12-29', '1:00 PM'));

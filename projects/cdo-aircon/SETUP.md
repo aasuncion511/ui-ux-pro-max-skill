@@ -26,6 +26,10 @@ Gumawa ng sariling request gamit ang ibang email. Tapusin ang buong flow: quotat
 | May email na NEW REQUEST | Buksan ang `SITE/#admin`, tanungin ang technician kung kailangan, ilagay ang presyo, gawin ang message. Email: automatic. Messenger, Viber, SMS: pindutin ang button, i-send, tapos **Mark as sent** |
 | May email na PAYMENT SENT | Tingnan sa GCash o bank app kung pumasok ang pera, ilagay ang pangalan ng technician (required, makikita ng customer), i-confirm (puwedeng ilipat ang oras), at i-send ang confirmation |
 | Confirmed na | Kopyahin ang job details at ipadala sa technician |
+| Nagpalipat ng schedule | Sa **Scheduled**, buksan ang **Change schedule or technician**, i-save, at i-send ang bagong message. Isang beses lang ayon sa website |
+| May dagdag na sira | Magpagawa ng bagong request at mag-send ng bagong quotation. Huwag simulan hangga't hindi pumapayag ang customer |
+| Tapos na ang service | Tingnan kung pumasok ang balance sa GCash, saka pindutin ang **Balance received, mark as done** |
+| Tayo ang hindi makakapunta | Pindutin ang **Cancel** at ibalik nang buo ang downpayment sa GCash |
 | Walang team sa isang araw | Ilagay ang petsa sa tab na **Blocked dates** (YYYY-MM-DD) |
 
 Huwag baguhin ang ayos ng columns sa tab na **Requests**.

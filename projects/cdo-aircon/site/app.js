@@ -134,7 +134,7 @@
     scrollTo({ top: 0, behavior: 'instant' });
   }
   const lines = rows => `<dl class="lines">${rows.filter(r => r[1]).map(([a, b, c]) => `<div class="${c || ''}"><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>`;
-  const quoteLines = q => lines([...q.items.map(i => [i.label, peso(i.amount), 'amt']), ['Total', peso(q.total), 'amt total'], ...(['For verification', 'Confirmed'].includes(q.status) && q.payNow < q.total ? [['Balance after the service', peso(q.total - q.payNow), 'amt']] : [])]);
+  const quoteLines = q => lines([...q.items.map(i => [i.label, peso(i.amount), 'amt']), ['Total', peso(q.total), 'amt total'], ...(q.status === 'For verification' && q.payNow < q.total ? [['Balance after the service', peso(q.total - q.payNow), 'amt']] : [])]);
 
   async function quotePage(id, token) {
     show('<p>Opening your quotation…</p>');
@@ -146,7 +146,7 @@
       'Confirmed': ['Confirmed na imong schedule', 'Moabot ang team on the date and time below.'],
       'Done': ['Your service is done', 'Salamat kaayo! If you notice anything after the service, just message us.'],
       'Cancelled': ['This request is cancelled', 'If you still need the service, please send a new request.'] }[q.status];
-    if (simple) return show(`<h1>${simple[0]}</h1><p>${simple[1]}</p>${info}${q.items.length ? quoteLines(q) : ''}`);
+    if (simple) return show(`<h1>${simple[0]}</h1><p>${simple[1]}</p>${info}${q.items.length ? quoteLines(q) : ''}${q.status === 'Confirmed' && q.payNow < q.total ? `<h2>After the service</h2><div class="pay"><span>Balance</span><strong>${peso(q.total - q.payNow)}</strong>${accts(q)}</div><p class="note">Please pay the balance here, not cash to the team.</p>` : ''}${q.status === 'Confirmed' && !q.moved ? '<p class="fine">You can move your schedule once, basta tell us before the day of service.</p>' : ''}`);
     if (q.expired) return show(`<h1>This quotation has expired</h1><p>It was valid until ${day(q.validUntil, LONG)}. Please send a new request to get the updated price.</p><a class="btn" href="#request">Send a new request</a>`);
 
     let proof = '', date = '', time = '';
@@ -155,7 +155,8 @@
       <section>${info}${quoteLines(q)}${q.note ? `<p class="note">${esc(q.note)}</p>` : ''}<p class="fine">Valid until ${day(q.validUntil, LONG)}.</p></section>
       <section><h2>Payment</h2><p>Kung okay ka sa price, please send your payment here.</p>
         <div class="pay"><span>${q.payNow < q.total ? Math.round(q.payNow / q.total * 100) + '% downpayment' : 'Amount to pay'}</span><strong>${peso(q.payNow)}</strong>${q.payNow < q.total ? `<span>Balance after the service: ${peso(q.total - q.payNow)}</span>` : ''}
-        ${q.payMethods.map(m => `<div class="acct"><span>${esc(m.name)}<b>${esc(m.number)}</b>${esc(m.holder)}</span><button type="button" class="btn small ghost" data-copy="${esc(m.number)}">Copy number</button></div>`).join('')}</div>
+        ${accts(q)}</div>
+        <ul class="rules">${q.payNow < q.total ? '<li>Pay the balance to the same account after the service, not cash to the team.</li>' : ''}<li>Pwede ilipat ang schedule once, basta tell us before the day of service.</li><li>If we cannot come, we return your full payment.</li></ul>
         <div class="photos"><div id="pthumb"></div><label class="drop"><input type="file" id="proof" accept="image/*"><span id="plabel">Upload your proof of payment (screenshot or picture)</span></label></div>
         <label class="field">Reference number <small>Naa sa GCash or bank receipt</small><input id="payref" maxlength="60" autocomplete="off"></label></section>
       <section><h2>Pick your schedule</h2><p>${late ? 'Puno na the next 2 working days. This is the earliest available.' : 'These are the open days within 2 working days after your payment.'}</p>
@@ -194,6 +195,8 @@
       }
     };
   }
+
+  const accts = q => q.payMethods.map(m => `<div class="acct"><span>${esc(m.name)}<b>${esc(m.number)}</b>${esc(m.holder)}</span><button type="button" class="btn small ghost" data-copy="${esc(m.number)}">Copy number</button></div>`).join('');
 
   function checkPage() {
     show(`<h1>Check my quotation</h1><form id="find" novalidate style="padding:0;gap:18px"><label class="field">Request number <input id="fid" maxlength="12" placeholder="Example: AC1002" autocomplete="off"></label>
@@ -244,19 +247,21 @@
         <button type="button" class="link" data-act="additem">Add another item</button>
         <label class="field">Note to customer <small>Optional</small><textarea class="qn" rows="2" maxlength="600">${esc(r.quoteNote)}</textarea></label>`;
       else if (r.items.length) h += quoteLines(r);
-      if (r.status === 'Confirmed') h += `<div class="pay"><span>Balance to collect after the service</span><strong>${peso(r.total - r.payNow)}</strong></div>`;
+      if (r.status === 'Confirmed') h += `<div class="pay"><span>Balance after the service, to your GCash</span><strong>${peso(r.total - r.payNow)}</strong></div>
+        <details class="move"><summary>Change schedule or technician</summary>${r.moves ? `<p class="note">Already moved ${esc(r.moves)} time(s). The website allows the customer to move it once.</p>` : ''}${when(r)}<button type="button" class="btn ghost" data-act="confirm">Save new schedule</button></details>`;
       if (r.status === 'For verification') h += `<div class="pay"><span>Should be in your account</span><strong>${peso(r.payNow)}</strong><span>Reference: ${esc(r.payRef || 'none given')}</span></div>
         <div class="shots">${file(r.proof, 'proof of payment')}</div>
         <p class="note">Open your GCash or bank app and make sure the money is there. A screenshot is easy to edit.</p>
-        <div class="two"><label class="field">Date <input type="date" class="cd" value="${r.date}"></label><label class="field">Time <select class="ct">${d.slots.map(s => `<option ${s === r.time ? 'selected' : ''}>${s}</option>`).join('')}</select></label></div>
-        <label class="field">Technician <small>The customer will see this name</small><input class="tech" maxlength="80" placeholder="Who is going?"></label>`;
+        ${when(r)}`;
       h += '<p class="err" role="alert"></p><div class="acts">';
       if (r.status === 'New' || r.status === 'Quoted') h += `<button type="button" class="btn" data-act="quote">${r.channel === 'Email' ? 'Email the quotation' : 'Create ' + esc(r.channel) + ' message'}</button>`;
       if (r.status === 'For verification') h += `<button type="button" class="btn" data-act="confirm">Confirm booking</button><button type="button" class="btn bad" data-act="reject" data-sure>Problem with payment</button>`;
-      if (r.status === 'Confirmed') h += `<button type="button" class="btn" data-act="done">Mark as done</button><button type="button" class="btn ghost" data-act="copyjob">Copy job details</button>`;
+      if (r.status === 'Confirmed') h += `<button type="button" class="btn" data-act="done">${r.payNow < r.total ? 'Balance received, mark as done' : 'Mark as done'}</button><button type="button" class="btn ghost" data-act="copyjob">Copy job details</button>`;
       if (r.status !== 'Done' && r.status !== 'Cancelled') h += `<button type="button" class="btn bad" data-act="cancel" data-sure>Cancel</button>`;
       return h + '</div>';
     };
+    const when = r => `<div class="two"><label class="field">Date <input type="date" class="cd" value="${r.date}"></label><label class="field">Time <select class="ct">${d.slots.map(s => `<option ${s === r.time ? 'selected' : ''}>${s}</option>`).join('')}</select></label></div>
+        <label class="field">Technician <small>The customer will see this name</small><input class="tech" maxlength="80" placeholder="Who is going?" value="${esc(r.technician || '')}"></label>`;
     paint();
     view.onclick = async e => {
       const b = e.target.closest('button'); if (!b) return;
@@ -264,7 +269,7 @@
       const act = b.dataset.act; if (!act) return;
       const box = b.closest('.req'), r = d.rows.find(x => x.id === box.dataset.id), q = s => box.querySelector(s), err = q('.err');
       if (act === 'additem') { q('.items').insertAdjacentHTML('beforeend', itemRow('', '')); q('.items').lastElementChild.firstElementChild.focus(); return; }
-      if (act === 'copyjob') return copy(b, `JOB ${r.id}\n${day(r.date, LONG)}, ${r.time}\n${r.service}: ${r.units}\n${r.notes}\n${r.name}, ${r.phone}\n${r.address}\nBalance to collect: ${peso(r.total - r.payNow)}`);
+      if (act === 'copyjob') return copy(b, `JOB ${r.id}\n${day(r.date, LONG)}, ${r.time}\n${r.service}: ${r.units}\n${r.notes}\n${r.name}, ${r.phone}\n${r.address}\nBalance: ${peso(r.total - r.payNow)} (customer pays by GCash to the office. Please do not collect cash. If may dagdag nga sira, call us first for a new quotation.)`);
       if ('sure' in b.dataset && !b.dataset.armed) { b.dataset.armed = 1; b.textContent = 'Sure? Tap again'; return; }
       const p = { action: 'admin.' + act, key, id: r.id };
       if (act === 'quote') { p.note = q('.qn').value; p.items = [...box.querySelectorAll('.item')].map(x => ({ label: x.querySelector('.il').value, amount: parseFloat(x.querySelector('.ia').value.replace(/[₱,\s]/g, '')) })).filter(i => i.label.trim() || i.amount);
