@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <title>CDO Aircon Care</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Aircon cleaning and repair for homes in Cagayan de Oro. Request online, get your quotation by email, then pick your schedule.">
+<meta name="description" content="Aircon cleaning and repair for homes in Cagayan de Oro. Request online, get your quotation, then pick your schedule.">
 <meta property="og:title" content="Aircon cleaning and repair in Cagayan de Oro">
-<meta property="og:description" content="Tell us your aircon type or send a picture. We will email your quotation.">
+<meta property="og:description" content="Tell us your aircon type or send a picture. We will send your quotation.">
 <meta name="theme-color" content="#ffc21a">
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -14,7 +14,7 @@
 <a class="skip" href="#request">Skip to the request form</a>
 <header class="top">
   <a class="logo" href="#home" data-biz></a>
-  <nav><a href="#how">How it works</a><a href="#faq">Questions</a><a class="btn small" href="#request">Book now</a></nav>
+  <nav><a href="#how">How it works</a><a href="#faq">Questions</a><a href="#check">Check my quotation</a><a class="btn small" href="#request">Book now</a></nav>
 </header>
 
 <main id="home">
@@ -22,9 +22,10 @@
     <div class="wrap">
       <div class="say">
         <h1>Limpyo nga aircon, bugnaw nga balay.</h1>
-        <p>Aircon cleaning and repair for homes in Cagayan de Oro. Ingna lang mi unsa nga type imong aircon, or send a picture. We will email you the price.</p>
+        <p>Aircon cleaning and repair for homes in Cagayan de Oro. Ingna lang mi unsa nga type imong aircon, or send a picture. We will send you the price.</p>
         <a class="btn" href="#request">Get a free quotation</a>
         <p class="fine">Walay bayad ang quotation. Mobayad ra ka if okay ka sa price.</p>
+        <a class="dark" href="#check">Naa kay request number? Check my quotation</a>
       </div>
       <div class="unit" aria-hidden="true">
         <svg viewBox="0 0 560 210">
@@ -53,8 +54,8 @@
       <h2>Dali ra kaayo, 4 steps lang</h2>
       <ol class="steps">
         <li><h3>Send a request</h3><p>Pilia ang type sa imong aircon, or send a picture.</p></li>
-        <li><h3>Get your quotation</h3><p>We email the price. Ikaw ang mag-decide.</p></li>
-        <li><h3>Pay if okay ka</h3><p>Send your proof of payment using the link in the email.</p></li>
+        <li><h3>Get your quotation</h3><p>We send the price to your phone or email. Ikaw ang mag-decide.</p></li>
+        <li><h3>Pay if okay ka</h3><p>Open your quotation and upload your proof of payment.</p></li>
         <li><h3>Pick your schedule</h3><p>Pwede ugma or the day after, depending on the team’s availability.</p></li>
       </ol>
     </div>
@@ -101,11 +102,22 @@
 
         <fieldset>
           <legend>Asa namo i-send ang quotation?</legend>
+          <div class="pick chan" id="channel">
+            <label id="msgr" hidden><input type="radio" name="channel" value="Messenger"><span>Messenger</span></label>
+            <label><input type="radio" name="channel" value="Viber"><span>Viber</span></label>
+            <label><input type="radio" name="channel" value="SMS"><span>Text (SMS)</span></label>
+            <label><input type="radio" name="channel" value="Email"><span>Email</span></label>
+          </div>
+          <p class="note" id="chanhint" aria-live="polite" hidden></p>
+          <label class="field" id="emailbox" hidden>Email <input id="email" type="email" autocomplete="email" maxlength="120"></label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Your details</legend>
           <div class="two">
             <label class="field">Name <input id="name" autocomplete="name" maxlength="80" required></label>
             <label class="field">Mobile number <input id="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" placeholder="09XX XXX XXXX" required></label>
           </div>
-          <label class="field">Email <small>We will send the quotation here</small><input id="email" type="email" autocomplete="email" maxlength="120" required></label>
           <label class="field">Address in Cagayan de Oro <small>Include your barangay and a landmark</small><input id="address" autocomplete="street-address" maxlength="300" required></label>
           <label class="field">Anything else we should know? <small>Optional</small><textarea id="notes" rows="3" maxlength="800" placeholder="Example: naa sa 2nd floor, taas ang pagka-install"></textarea></label>
           <input class="hp" id="website" tabindex="-1" autocomplete="off" aria-hidden="true">
@@ -138,7 +150,7 @@
       <h2>Kabalo ka kinsa ang moadto sa inyong balay</h2>
       <div>
         <p><b>Price first.</b> Klaro ang presyo in writing. Walay surprise.</p>
-        <p><b>Name of the technician.</b> Naa sa confirmation email, before the team arrives.</p>
+        <p><b>Name of the technician.</b> Naa sa confirmation message, before the team arrives.</p>
         <p><b>Your approval, always.</b> Kung naay dugang nga trabaho, we ask you first.</p>
       </div>
     </div>
@@ -152,7 +164,7 @@
         <details><summary>Pwede ba ugma dayon?</summary><p>Yes, if there is still an open slot. The calendar in your quotation shows the open times for the next 2 working days. If fully booked na, it shows the earliest available day.</p></details>
         <details><summary>Wala ko kabalo unsa nga type akong aircon.</summary><p>Walang problema. Take a picture of the whole aircon and add it to the form. Kung naay sticker sa kilid, include that too.</p></details>
         <details><summary>Unsaon kung guba, and I don’t know the problem?</summary><p>We quote the check-up first. Once the technician finds the problem, we give you a separate quotation for the repair. Ikaw gihapon ang mag-decide.</p></details>
-        <details><summary>Kanus-a ko mobayad?</summary><p>After you receive the quotation, and only if okay ka sa price. The payment details are in the link we email you. We check the payment first, then confirm your schedule.</p></details>
+        <details><summary>Kanus-a ko mobayad?</summary><p>After you receive the quotation, and only if okay ka sa price. The payment details are in your quotation. We check the payment first, then confirm your schedule.</p></details>
       </div>
     </div>
   </section>
@@ -161,6 +173,7 @@
     <div class="wrap">
       <h2>Init na ba sa balay?</h2>
       <a class="btn" href="#request">Get a free quotation</a>
+      <p><a class="dark" href="#check">Check my quotation</a></p>
       <p id="contacts"></p>
       <p class="fine"><span data-biz></span>, Cagayan de Oro City</p>
     </div>

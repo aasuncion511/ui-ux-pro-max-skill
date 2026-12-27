@@ -13,7 +13,7 @@ Libre lahat ng gamit dito maliban sa domain: Google Sheet, Apps Script, Gmail, D
 Kapag may binago sa `Code.gs`: **Deploy > Manage deployments > Edit > New version**. Kung hindi, luma pa rin ang gagana.
 
 ## 2. Website
-1. Sa `site/config.js`, i-paste ang `/exec` URL sa `API_URL`. Ilagay ang phone at Messenger link.
+1. Sa `site/config.js`, i-paste ang `/exec` URL sa `API_URL`. Ilagay ang phone at Messenger link. Kapag walang Messenger link, hindi lalabas ang Messenger sa form.
 2. I-upload ang laman ng `site/` sa hosting mo. Huwag isama ang `test/`.
 3. Kung iba ang pangalan ng negosyo: palitan sa `config.js`, sa `SETTINGS`, at sa `<title>` ng `index.html`.
 
@@ -23,12 +23,18 @@ Gumawa ng sariling request gamit ang ibang email. Tapusin ang buong flow: quotat
 ## Araw-araw
 | Nangyari | Gagawin |
 |---|---|
-| May email na NEW REQUEST | Buksan ang `SITE/#admin`, tanungin ang technician kung kailangan, ilagay ang presyo, i-email ang quotation |
-| May email na PAYMENT SENT | Tingnan sa GCash o bank app kung pumasok ang pera, ilagay ang pangalan ng technician (required, makikita ng customer), i-confirm (puwedeng ilipat ang oras) |
+| May email na NEW REQUEST | Buksan ang `SITE/#admin`, tanungin ang technician kung kailangan, ilagay ang presyo, gawin ang message. Email: automatic. Messenger, Viber, SMS: pindutin ang button, i-send, tapos **Mark as sent** |
+| May email na PAYMENT SENT | Tingnan sa GCash o bank app kung pumasok ang pera, ilagay ang pangalan ng technician (required, makikita ng customer), i-confirm (puwedeng ilipat ang oras), at i-send ang confirmation |
 | Confirmed na | Kopyahin ang job details at ipadala sa technician |
 | Walang team sa isang araw | Ilagay ang petsa sa tab na **Blocked dates** (YYYY-MM-DD) |
 
 Huwag baguhin ang ayos ng columns sa tab na **Requests**.
+
+## Messenger, Viber, SMS: paano naging libre
+Galing sa sarili mong phone at Page ang message, hindi sa paid API. Buksan ang Admin **sa phone** na may Viber at may unli-text promo.
+- **Viber:** nakokopya ang message, bubukas ang chat, i-paste at i-send. Kung walang Viber ang number, tawagan o i-text.
+- **SMS:** bubukas ang text app na may laman nang message. Walang link dahil bina-block ito ng telcos. Bubuksan ng customer ang quotation sa **Check my quotation** gamit ang request number at mobile number.
+- **Messenger:** kailangang mauna ang customer na mag-message. Mag-reply sa loob ng 24 oras.
 
 ## Limits
 - Mga 100 email recipients bawat araw sa libreng Gmail. Bawat booking ay mga 5 email.

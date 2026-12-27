@@ -5,7 +5,7 @@ const src = fs.readFileSync(path.join(__dirname, '../backend/Code.gs'), 'utf8');
 const IMG = 'data:image/jpeg;base64,AAAA';
 const quiet = { error() {} };
 function boot(iso, o = {}) { let t = Date.parse(iso); const g = makeGas(src, { now: () => t, console: quiet, ...o }); g.at = s => { t = Date.parse(s); }; g.key = g.store.props.ADMIN_KEY; return g; }
-const REQ = { action: 'request', name: 'Ana', phone: '09171234567', email: 'ana@example.com', address: 'Carmen, CDO', service: 'Cleaning', units: '2 x Split type' };
+const REQ = { action: 'request', name: 'Ana', phone: '09171234567', email: 'ana@example.com', address: 'Carmen, CDO', service: 'Cleaning', channel: 'Email', units: '2 x Split type' };
 const ok = r => { assert.equal(r.error, undefined); return r.data; };
 function quoted(g, req = REQ) {
   const { id } = ok(g.call(req));
@@ -90,6 +90,31 @@ test('kapag palpak ang email ng quote, hindi mamarkahang Quoted', () => {
   const { id } = ok(g.call(REQ)); bad = true;
   assert.equal(g.call({ action: 'admin.quote', key: g.key, id, items: [{ label: 'a', amount: 1 }] }).ok, false);
   assert.equal(g.store.sheets.Requests[1][2], 'New');
+});
+test('Viber at SMS: walang email na kailangan, may message na ise-send, at 1 text lang ang SMS na walang link', () => {
+  const g = boot('2026-12-28T10:00:00+08:00');
+  const flow = channel => {
+    const { id } = ok(g.call({ ...REQ, name: 'Maria Niña Dela Cruz', email: '', channel }));
+    ok(g.call({ action: 'admin.quote', key: g.key, id, items: [{ label: 'Split', amount: 12500 }] }));
+    const row = () => ok(g.call({ action: 'admin.list', key: g.key })).rows.find(r => r.id === id);
+    const f = ok(g.call({ action: 'quote.find', id: id.toLowerCase(), phone: '+63 917 123 4567' }));
+    return { id, f, row };
+  };
+  const v = flow('Viber'); assert.match(v.row().message, new RegExp('#quote-' + v.id + '-' + v.f.token));
+  const s = flow('SMS'); const m = s.row().message;
+  assert.ok(m.length <= 160, m.length + ''); assert.ok(/^[\x20-\x7e]+$/.test(m)); assert.ok(!/http|\.com|#/.test(m)); assert.match(m, /P12,500/);
+  ok(g.call({ action: 'admin.sent', key: g.key, id: s.id })); assert.equal(s.row().message, '');
+  ok(pay(g, s.f, '2026-12-29', '8:00 AM'));
+  ok(g.call({ action: 'admin.confirm', key: g.key, id: s.id, date: '2026-12-29', time: '8:00 AM', technician: 'Juanito Dela Cruz' }));
+  assert.ok(s.row().message.length <= 160, s.row().message); assert.match(s.row().message, /Confirmed/);
+  assert.ok(g.store.mails.every(x => x.to === 'admin@example.com'));
+});
+test('Check my quotation: kailangan ang tamang mobile number; Email channel: kailangan ang email', () => {
+  const g = boot('2026-12-28T10:00:00+08:00'); const q = quoted(g);
+  assert.equal(g.call({ action: 'quote.find', id: q.id, phone: '09170000000' }).code, 'missing');
+  assert.equal(g.call({ action: 'quote.find', id: q.id, phone: '' }).code, 'missing');
+  assert.equal(g.call({ ...REQ, email: '' }).ok, false);
+  assert.equal(g.call({ ...REQ, channel: 'Fax' }).ok, false);
 });
 test('cancel: natatanggal sa calendar', () => {
   const g = boot('2026-12-28T10:00:00+08:00'); const q = quoted(g); ok(pay(g, q, '2026-12-29', '1:00 PM'));

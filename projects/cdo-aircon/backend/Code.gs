@@ -26,7 +26,8 @@ var SETTINGS = {
 var TZ = 'Asia/Manila';
 var COLS = ['id', 'created', 'status', 'name', 'phone', 'email', 'address', 'service', 'units', 'notes',
   'photos', 'items', 'total', 'payNow', 'quoteNote', 'quotedOn', 'validUntil', 'payRef', 'proof', 'paidOn',
-  'date', 'time', 'technician', 'eventId', 'token'];
+  'date', 'time', 'technician', 'eventId', 'token', 'channel', 'message'];
+var CHANNELS = ['Messenger', 'Viber', 'SMS', 'Email']; // Email lang ang automatic. Ang iba ay ipapadala mo mula sa phone mo: libre.
 var ST = { NEW: 'New', QUOTED: 'Quoted', VERIFY: 'For verification', CONFIRMED: 'Confirmed', DONE: 'Done', CANCELLED: 'Cancelled' };
 
 /** Patakbuhin nang ISANG beses. Gagawa ng tabs, folder at admin passcode. */
@@ -73,11 +74,12 @@ var ACTIONS = {
     if (b.website) return { id: 'OK' }; // honeypot: bot ang nag-fill nito
     var r = {
       name: text_(b.name, 80), phone: text_(b.phone, 30), email: text_(b.email, 120).toLowerCase(),
-      address: text_(b.address, 300), service: text_(b.service, 40), units: text_(b.units, 500), notes: text_(b.notes, 1000)
+      address: text_(b.address, 300), service: text_(b.service, 40), units: text_(b.units, 500), notes: text_(b.notes, 1000), channel: text_(b.channel, 20)
     };
     if (!r.name || !r.address) fail_('Please complete your name and address.');
-    if (!/^\S+@\S+\.\S+$/.test(r.email)) fail_('Please check your email address.');
-    if (r.phone.replace(/\D/g, '').length < 10) fail_('Please check your mobile number.');
+    if (CHANNELS.indexOf(r.channel) < 0) fail_('Please choose where we will send your quotation.');
+    if ((r.email || r.channel === 'Email') && !/^\S+@\S+\.\S+$/.test(r.email)) fail_('Please check your email address.');
+    if (!/^(0|63)?9\d{9}$/.test(r.phone.replace(/\D/g, ''))) fail_('Please check your mobile number.');
     var photos = (b.photos || []).slice(0, 3);
     if (!r.units && !photos.length) fail_('Please choose your aircon type or send a picture.');
 
@@ -88,19 +90,27 @@ var ACTIONS = {
     p.setProperty('SEQ', String(n));
     r.created = now_('yyyy-MM-dd HH:mm');
     r.status = ST.NEW;
-    r.token = Utilities.getUuid().replace(/-/g, '');
+    r.token = Utilities.getUuid().replace(/-/g, '').slice(0, 16);
     write_(r);
 
-    tryMail_(r.email, 'We got your request (' + r.id + ')', [
+    if (r.channel === 'Email') tryMail_(r.email, 'We got your request (' + r.id + ')', [
       'Hi ' + r.name + ',', 'Salamat! We got your request for aircon ' + r.service.toLowerCase() + '.',
       ['Aircon', r.units || 'Based on the picture you sent'], ['Address', r.address],
       'We will check the details and email your quotation. Wala pa kay bayran.'
     ]);
     tryMail_(admin_(), 'NEW REQUEST ' + r.id + ': ' + r.name, [
       ['Service', r.service], ['Aircon', r.units || '(see picture)'], ['Notes', r.notes || '-'],
-      ['Phone', r.phone], ['Email', r.email], ['Address', r.address], ['Pictures', String(photos.length)]
+      ['Send quotation by', r.channel], ['Phone', r.phone], ['Email', r.email || '-'], ['Address', r.address], ['Pictures', String(photos.length)]
     ], 'Create quotation', SETTINGS.SITE_URL + '#admin');
-    return { id: r.id, email: r.email };
+    return { id: r.id, email: r.email, channel: r.channel };
+  },
+
+  /** Para sa "Check my quotation": request number + mobile number. Kailangan ito ng SMS dahil bina-block ng telcos ang text na may link. */
+  'quote.find': function (b) {
+    var id = 'AC' + String(b.id).replace(/\D/g, ''), ph = phone_(b.phone);
+    var r = rows_().filter(function (x) { return x.id === id && phone_(x.phone) === ph; })[0];
+    if (!r) fail_('We cannot find that request. Please check the request number and mobile number.', 'missing');
+    return { id: r.id, token: r.token };
   },
 
   'quote.get': function (b) {
@@ -129,9 +139,9 @@ var ACTIONS = {
     r.proof = saveImage_(b.proof, r.id + '-payment');
     r.payRef = text_(b.payRef, 60);
     r.paidOn = now_('yyyy-MM-dd HH:mm');
-    r.date = b.date; r.time = b.time; r.status = ST.VERIFY;
+    r.date = b.date; r.time = b.time; r.status = ST.VERIFY; r.message = '';
     write_(r);
-    tryMail_(r.email, 'We got your proof of payment (' + r.id + ')', [
+    if (r.channel === 'Email') tryMail_(r.email, 'We got your proof of payment (' + r.id + ')', [
       'Hi ' + r.name + ',', 'Salamat! We will check the payment and the team’s availability first. We are holding this time for you:',
       ['Schedule', when_(r)], 'Hulata lang ang confirmation email. Your schedule is final once you receive it.'
     ], 'Check status', link_(r));
@@ -172,9 +182,11 @@ var ACTIONS = {
     items.forEach(function (i) { lines.push([i.label, peso_(i.amount)]); });
     lines.push(['TOTAL', peso_(total)]);
     if (r.quoteNote) lines.push(r.quoteNote);
-    lines.push('Kung okay ka sa price, tap the button to pay, upload your proof of payment, and pick your schedule.',
+    lines.push('Kung okay ka sa price, open the link below to pay, upload your proof of payment, and pick your schedule.',
       'This quotation is valid until ' + niceDate_(r.validUntil) + '.');
-    mail_(r.email, 'Your quotation: ' + peso_(total) + ' (' + r.id + ')', lines, 'Pay and pick a schedule', link_(r));
+    if (r.channel === 'Email') mail_(r.email, 'Your quotation: ' + peso_(total) + ' (' + r.id + ')', lines, 'Pay and pick a schedule', link_(r));
+    else r.message = message_(r, lines, 'Pay and pick a schedule', 'Hi ' + r.name.split(' ')[0].slice(0, 12) + '! Quotation ' + r.id + ': ' + peso_(total) +
+      '. If okay ka, open our website, tap Check my quotation, enter ' + r.id + ' and your mobile no.');
     write_(r); // naka-save lang kapag naipadala talaga ang email
     return { ok: true };
   },
@@ -202,7 +214,7 @@ var ACTIONS = {
     lines.push(['Technician', r.technician]);
     if (balance > 0) lines.push(['Balance after the service', peso_(balance)]);
     lines.push('Before the team arrives: palihug move things away from under the aircon, and make sure there is water and an outlet nearby.');
-    return { warning: tryMail_(r.email, 'Confirmed: ' + when_(r) + ' (' + r.id + ')', lines) ? '' : 'Confirmed, but the email was not sent. Please call the customer.' };
+    return { warning: tell_(r, 'Confirmed: ' + when_(r) + ' (' + r.id + ')', lines, '', 'Confirmed na, ' + r.id + '. ' + when_(r) + '. Technician: ' + r.technician.slice(0, 25) + '. Palihug clear the area under the aircon. Salamat!') ? '' : 'Confirmed, but the email was not sent. Please call the customer.' };
   },
 
   'admin.reject': function (b) {
@@ -213,10 +225,12 @@ var ACTIONS = {
     var min = addDays_(now_('yyyy-MM-dd'), 2);
     if (r.validUntil < min) r.validUntil = min; // bigyan ng oras para maitama
     write_(r);
-    return { warning: tryMail_(r.email, 'Please check your payment (' + r.id + ')', [
-      'Hi ' + r.name + ',', reason, 'Please upload the correct proof of payment and pick a schedule again. Kung nakabayad na jud ka, please reply to this email.'
-    ], 'Upload again', link_(r)) ? '' : 'The email was not sent. Please call the customer.' };
+    return { warning: tell_(r, 'Please check your payment (' + r.id + ')', [
+      'Hi ' + r.name + ',', reason, 'Please upload the correct proof of payment and pick a schedule again. Kung nakabayad na jud ka, please reply to this message.'
+    ], 'Upload again', 'We cannot find your payment for ' + r.id + ' yet. Please open our website, tap Check my quotation, and upload it again. Salamat!') ? '' : 'The email was not sent. Please call the customer.' };
   },
+
+  'admin.sent': function (b) { var r = byId_(b.id); r.message = ''; write_(r); return { ok: true }; },
 
   'admin.done': function (b) {
     var r = byId_(b.id);
@@ -228,7 +242,7 @@ var ACTIONS = {
     var r = byId_(b.id);
     if (r.status === ST.DONE || r.status === ST.CANCELLED) fail_('This request is already closed.');
     if (r.eventId) { var ev = CalendarApp.getDefaultCalendar().getEventById(r.eventId); if (ev) ev.deleteEvent(); }
-    r.status = ST.CANCELLED; r.eventId = ''; write_(r); return { ok: true };
+    r.status = ST.CANCELLED; r.eventId = ''; r.message = ''; write_(r); return { ok: true };
   }
 };
 
@@ -320,6 +334,18 @@ function mail_(to, subject, lines, btn, url) {
     htmlBody: '<div style="font:16px/1.5 Arial,sans-serif;color:#0d2c3a;max-width:520px;margin:auto"><div style="background:#ffc21a;padding:14px 18px;font-size:20px;font-weight:bold">' + esc_(SETTINGS.BUSINESS) + '</div><div style="padding:4px 18px 18px;background:#f4fafc">' + html + '</div></div>'
   });
 }
+/** Email = automatic. Messenger, Viber, SMS = ise-save ang message para maipadala mo mula sa Admin. */
+function tell_(r, subject, lines, btn, sms) {
+  if (r.channel === 'Email') return tryMail_(r.email, subject, lines, btn, link_(r));
+  r.message = message_(r, lines, btn, sms); write_(r); return true;
+}
+function message_(r, lines, btn, sms) {
+  if (r.channel === 'SMS') { // walang link at walang special characters: 1 text lang ang bayad, at hindi maba-block
+    return (SETTINGS.BUSINESS + ': ' + sms).replace(/₱/g, 'P').normalize('NFD').replace(/[^\x20-\x7e]/g, '');
+  }
+  return SETTINGS.BUSINESS + '\n\n' + lines.map(function (l) { return Array.isArray(l) ? l.join(': ') : l; }).join('\n') + (btn ? '\n\n' + btn + ':\n' + link_(r) : '');
+}
+function phone_(v) { return String(v || '').replace(/\D/g, '').slice(-10); }
 function tryMail_() { try { mail_.apply(null, arguments); return true; } catch (e) { console.error(e); return false; } }
 
 // ---------- HELPERS ----------

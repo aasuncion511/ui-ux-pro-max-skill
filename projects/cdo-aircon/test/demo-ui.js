@@ -3,6 +3,7 @@
   css.textContent = '.demo{background:#0d2c3a;color:#fff;font-size:.95rem;padding:8px 16px;display:flex;flex-wrap:wrap;gap:2px 18px;align-items:center;justify-content:center}.demo a{color:#fff;font-weight:700;padding:8px 0}.mail{border-top:2px solid var(--cool)}.mail p{max-width:none}.mail table p{margin:0}';
   document.head.append(css); bar.className = 'demo'; document.body.prepend(bar);
   const g = makeGas(DEMO_SRC, { settings: { SITE_URL: '', PAY_METHODS: [{ name: 'GCash (sample)', number: '0900 000 0000', holder: 'Sample Account Name' }] }, onMail: draw });
+  CONFIG.MESSENGER = '#thanks'; // walang totoong Page sa preview
   let sent = 0;
   window.DEMO = { key: g.store.props.ADMIN_KEY, call: b => new Promise(r => setTimeout(() => r(g.call(b)), 350)), file: u => g.store.files[u] || '' };
   function draw() { bar.innerHTML = '<span>Preview</span><a href="#home">Website</a><a href="#admin">Admin</a><a href="#inbox">Emails (' + (sent = g ? g.store.mails.length : 0) + ')</a>'; }
@@ -17,6 +18,6 @@
     scrollTo({ top: 0, behavior: 'instant' });
   }
   // sample request para may laman ang admin
-  g.call({ action: 'request', name: 'Sample Customer', phone: '0900 000 0000', email: 'sample@example.com', address: 'Sample St., Carmen, Cagayan de Oro', service: 'Cleaning', units: '2 x Split type (1.5 HP)', notes: 'Naa sa 2nd floor ang usa' });
+  g.call({ action: 'request', name: 'Sample Customer', phone: '0900 000 0000', email: 'sample@example.com', address: 'Sample St., Carmen, Cagayan de Oro', service: 'Cleaning', channel: 'Viber', units: '2 x Split type (1.5 HP)', notes: 'Naa sa 2nd floor ang usa' });
   draw();
 })();
