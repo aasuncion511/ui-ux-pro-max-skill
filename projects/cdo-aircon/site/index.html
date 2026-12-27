@@ -90,6 +90,18 @@
           <legend>What type is your aircon, and pila kabuok?</legend>
           <p class="hint">Tap the one nga pareha sa imoha. Pwede more than one.</p>
           <div class="types" id="types"></div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Inverter or dili inverter?</legend>
+          <p class="hint">Tan-awa ang front or sticker sa aircon. Kung inverter, usually naay nakasulat nga “Inverter”.</p>
+          <div class="pick chan" id="inverter">
+            <label><input type="radio" name="inverter" value="Inverter"><span>Inverter</span></label>
+            <label><input type="radio" name="inverter" value="Non-inverter"><span>Dili inverter</span></label>
+            <label id="mixed" hidden><input type="radio" name="inverter" value="Mixed inverter and non-inverter"><span>Mixed, naay both</span></label>
+            <label><input type="radio" name="inverter" value="Not sure if inverter"><span>Not sure</span></label>
+          </div>
+          <p class="note" id="mixhint" hidden>Please tell us below which unit is inverter. Example: split type sa kwarto, inverter.</p>
           <label class="field">Brand or HP, if you know it <input id="brand" maxlength="80" placeholder="Example: Carrier, 1.5 HP"></label>
         </fieldset>
 

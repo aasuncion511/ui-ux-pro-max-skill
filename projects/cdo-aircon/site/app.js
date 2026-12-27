@@ -50,10 +50,17 @@
     ['cassette', 'Cassette', 'Square, sa kisame', `<path d="M6 22H134" ${L}/><path d="M36 22H104L124 58H16Z" ${S}/><path d="M50 32H90L100 48H40Z" ${L}/><path d="M34 68q-4 8-12 11M70 68v13M106 68q4 8 12 11" ${A}/>`]
   ];
   const qty = {}; let photos = [];
+  const inverter = () => document.querySelector('[name=inverter]:checked')?.value || '';
+  const drawInverter = () => { // "Mixed" ay may saysay lang kung higit sa isa ang aircon
+    const many = Object.values(qty).reduce((a, b) => a + b, 0) > 1, m = $('mixed').querySelector('input');
+    $('mixed').hidden = !many; if (!many) m.checked = false; $('mixhint').hidden = !m.checked;
+  };
+  $('inverter').addEventListener('change', drawInverter);
   const drawTypes = () => {
     $('types').innerHTML = TYPES.map(([k, n, d, svg]) => { const q = qty[k] || 0, p = C.FROM_PRICE[k];
       return `<div class="type ${q ? 'on' : ''}"><button type="button" data-add="${k}" aria-pressed="${!!q}"><svg viewBox="0 0 140 92" aria-hidden="true">${svg}</svg><b>${n}</b><small>${d}</small>${p ? `<small>From ${peso(p)}</small>` : ''}</button>
       <div class="qty"><button type="button" data-q="${k}" data-d="-1" aria-label="Less ${n}" ${q ? '' : 'disabled'}>−</button><span aria-live="polite">${q}</span><button type="button" data-q="${k}" data-d="1" aria-label="Add ${n}">+</button></div></div>`; }).join('');
+    drawInverter();
   };
   drawTypes();
   $('types').addEventListener('click', e => {
@@ -90,6 +97,7 @@
     const need = (id, ok, msg) => { $(id).setAttribute('aria-invalid', !ok); if (!ok) bad.push([$(id), msg]); };
     const units = TYPES.filter(t => qty[t[0]]);
     if (!units.length && !photos.length) bad.push([$('types').querySelector('button'), 'Please choose your aircon type or add a picture.']);
+    if (units.length && !inverter()) bad.push([$('inverter').querySelector('input'), 'Please choose if your aircon is inverter. Pwede ra “Not sure”.']);
     need('name', $('name').value.trim(), 'Please enter your name.');
     if (!channel()) bad.push([$('channel').querySelector('label:not([hidden]) input'), 'Please choose where we will send your quotation.']);
     if (channel() === 'Email') need('email', /^\S+@\S+\.\S+$/.test($('email').value.trim()), 'Please enter a correct email.');
@@ -103,7 +111,7 @@
     err.textContent = bad.length ? bad.map(b => b[1]).join(' ') : '';
     if (bad.length) { bad[0][0].focus(); return; }
     const brand = $('brand').value.trim(), issues = service() === 'Cleaning' ? [] : [...document.querySelectorAll('[name=issue]:checked')].map(i => i.value);
-    const units = TYPES.filter(t => qty[t[0]]).map(t => qty[t[0]] + ' x ' + t[1]).join(', ') + (brand ? ' (' + brand + ')' : '');
+    const units = TYPES.filter(t => qty[t[0]]).map(t => qty[t[0]] + ' x ' + t[1]).concat(inverter() || []).join(', ') + (brand ? ' (' + brand + ')' : '');
     try {
       const r = await busy($('send'), 'Sending…', () => api({ action: 'request', service: service(), units: units.trim(), photos,
         notes: [issues.join(', '), $('notes').value.trim()].filter(Boolean).join('. '), name: $('name').value, phone: $('phone').value, email: channel() === 'Email' ? $('email').value : '', channel: channel(), address: $('address').value, website: $('website').value }));

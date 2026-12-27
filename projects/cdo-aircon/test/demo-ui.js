@@ -18,6 +18,6 @@
     scrollTo({ top: 0, behavior: 'instant' });
   }
   // sample request para may laman ang admin
-  g.call({ action: 'request', name: 'Sample Customer', phone: '0900 000 0000', email: 'sample@example.com', address: 'Sample St., Carmen, Cagayan de Oro', service: 'Cleaning', channel: 'Viber', units: '2 x Split type (1.5 HP)', notes: 'Naa sa 2nd floor ang usa' });
+  g.call({ action: 'request', name: 'Sample Customer', phone: '0900 000 0000', email: 'sample@example.com', address: 'Sample St., Carmen, Cagayan de Oro', service: 'Cleaning', channel: 'Viber', units: '2 x Split type, Inverter (1.5 HP)', notes: 'Naa sa 2nd floor ang usa' });
   draw();
 })();
