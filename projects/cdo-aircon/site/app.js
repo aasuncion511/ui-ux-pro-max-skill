@@ -133,7 +133,7 @@
     scrollTo({ top: 0, behavior: 'instant' });
   }
   const lines = rows => `<dl class="lines">${rows.filter(r => r[1]).map(([a, b, c]) => `<div class="${c || ''}"><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>`;
-  const quoteLines = q => lines([...q.items.map(i => [i.label, peso(i.amount)]), ['Total', peso(q.total), 'total']]);
+  const quoteLines = q => lines([...q.items.map(i => [i.label, peso(i.amount), 'amt']), ['Total', peso(q.total), 'amt total'], ...(['For verification', 'Confirmed'].includes(q.status) && q.payNow < q.total ? [['Balance after the service', peso(q.total - q.payNow), 'amt']] : [])]);
 
   async function quotePage(id, token) {
     show('<p>Opening your quotation…</p>');
@@ -153,7 +153,7 @@
     show(`<div><h1>Quotation for ${esc(q.name)}</h1></div>
       <section>${info}${quoteLines(q)}${q.note ? `<p class="note">${esc(q.note)}</p>` : ''}<p class="fine">Valid until ${day(q.validUntil, LONG)}.</p></section>
       <section><h2>Payment</h2><p>Kung okay ka sa price, please send your payment here.</p>
-        <div class="pay"><span>${q.payNow < q.total ? 'Pay now' : 'Amount to pay'}</span><strong>${peso(q.payNow)}</strong>${q.payNow < q.total ? `<span>Balance after the service: ${peso(q.total - q.payNow)}</span>` : ''}
+        <div class="pay"><span>${q.payNow < q.total ? Math.round(q.payNow / q.total * 100) + '% downpayment' : 'Amount to pay'}</span><strong>${peso(q.payNow)}</strong>${q.payNow < q.total ? `<span>Balance after the service: ${peso(q.total - q.payNow)}</span>` : ''}
         ${q.payMethods.map(m => `<div class="acct"><span>${esc(m.name)}<b>${esc(m.number)}</b>${esc(m.holder)}</span><button type="button" class="btn small ghost" data-copy="${esc(m.number)}">Copy number</button></div>`).join('')}</div>
         <div class="photos"><div id="pthumb"></div><label class="drop"><input type="file" id="proof" accept="image/*"><span id="plabel">Upload your proof of payment (screenshot or picture)</span></label></div>
         <label class="field">Reference number <small>Naa sa GCash or bank receipt</small><input id="payref" maxlength="60" autocomplete="off"></label></section>
@@ -243,6 +243,7 @@
         <button type="button" class="link" data-act="additem">Add another item</button>
         <label class="field">Note to customer <small>Optional</small><textarea class="qn" rows="2" maxlength="600">${esc(r.quoteNote)}</textarea></label>`;
       else if (r.items.length) h += quoteLines(r);
+      if (r.status === 'Confirmed') h += `<div class="pay"><span>Balance to collect after the service</span><strong>${peso(r.total - r.payNow)}</strong></div>`;
       if (r.status === 'For verification') h += `<div class="pay"><span>Should be in your account</span><strong>${peso(r.payNow)}</strong><span>Reference: ${esc(r.payRef || 'none given')}</span></div>
         <div class="shots">${file(r.proof, 'proof of payment')}</div>
         <p class="note">Open your GCash or bank app and make sure the money is there. A screenshot is easy to edit.</p>
@@ -262,7 +263,7 @@
       const act = b.dataset.act; if (!act) return;
       const box = b.closest('.req'), r = d.rows.find(x => x.id === box.dataset.id), q = s => box.querySelector(s), err = q('.err');
       if (act === 'additem') { q('.items').insertAdjacentHTML('beforeend', itemRow('', '')); q('.items').lastElementChild.firstElementChild.focus(); return; }
-      if (act === 'copyjob') return copy(b, `JOB ${r.id}\n${day(r.date, LONG)}, ${r.time}\n${r.service}: ${r.units}\n${r.notes}\n${r.name}, ${r.phone}\n${r.address}`);
+      if (act === 'copyjob') return copy(b, `JOB ${r.id}\n${day(r.date, LONG)}, ${r.time}\n${r.service}: ${r.units}\n${r.notes}\n${r.name}, ${r.phone}\n${r.address}\nBalance to collect: ${peso(r.total - r.payNow)}`);
       if ('sure' in b.dataset && !b.dataset.armed) { b.dataset.armed = 1; b.textContent = 'Sure? Tap again'; return; }
       const p = { action: 'admin.' + act, key, id: r.id };
       if (act === 'quote') { p.note = q('.qn').value; p.items = [...box.querySelectorAll('.item')].map(x => ({ label: x.querySelector('.il').value, amount: parseFloat(x.querySelector('.ia').value.replace(/[₱,\s]/g, '')) })).filter(i => i.label.trim() || i.amount);

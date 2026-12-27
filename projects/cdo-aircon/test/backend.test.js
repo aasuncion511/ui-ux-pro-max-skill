@@ -81,9 +81,17 @@ test('type O picture ang kailangan; bawal ang hindi picture; ligtas sa formula a
   ok(g.call({ ...REQ, name: '=IMPORTXML("x")', notes: '<img src=x>' }));
   assert.ok(!g.store.mails.some(m => m.htmlBody.includes('<img src=x>')));
 });
-test('50% downpayment', () => {
-  const g = boot('2026-12-28T10:00:00+08:00', { settings: { PAY_PERCENT: 50 } });
-  assert.equal(ok(g.call({ action: 'quote.get', ...quoted(g) })).payNow, 1250);
+test('50% downpayment: nakikita sa quotation, confirmation at calendar; puwede pa ring 100%', () => {
+  const g = boot('2026-12-28T10:00:00+08:00'); const q = quoted(g);
+  assert.equal(ok(g.call({ action: 'quote.get', ...q })).payNow, 1250);
+  assert.match(g.store.mails.at(-1).body, /Downpayment to book \(50%\): ₱1,250[\s\S]*Balance after the service: ₱1,250/);
+  ok(pay(g, q, '2026-12-29', '1:00 PM'));
+  ok(g.call({ action: 'admin.confirm', key: g.key, id: q.id, date: '2026-12-29', time: '1:00 PM', technician: 'Jun' }));
+  assert.match(g.store.mails.at(-1).body, /downpayment[\s\S]*Balance after the service: ₱1,250/);
+  assert.match(Object.values(g.store.events)[0].description, /Balance to collect: ₱1,250/);
+  const f = boot('2026-12-28T10:00:00+08:00', { settings: { PAY_PERCENT: 100 } });
+  assert.equal(ok(f.call({ action: 'quote.get', ...quoted(f) })).payNow, 2500);
+  assert.doesNotMatch(f.store.mails.at(-1).body, /Downpayment|Balance/);
 });
 test('kapag palpak ang email ng quote, hindi mamarkahang Quoted', () => {
   let bad = false; const g = boot('2026-12-28T10:00:00+08:00', { failMail: () => bad });
@@ -106,7 +114,7 @@ test('Viber at SMS: walang email na kailangan, may message na ise-send, at 1 tex
   ok(g.call({ action: 'admin.sent', key: g.key, id: s.id })); assert.equal(s.row().message, '');
   ok(pay(g, s.f, '2026-12-29', '8:00 AM'));
   ok(g.call({ action: 'admin.confirm', key: g.key, id: s.id, date: '2026-12-29', time: '8:00 AM', technician: 'Juanito Dela Cruz' }));
-  assert.ok(s.row().message.length <= 160, s.row().message); assert.match(s.row().message, /Confirmed/);
+  assert.ok(s.row().message.length <= 160, s.row().message); assert.match(s.row().message, /Confirmed.*Balance after service: P6,250/);
   assert.ok(g.store.mails.every(x => x.to === 'admin@example.com'));
 });
 test('Check my quotation: kailangan ang tamang mobile number; Email channel: kailangan ang email', () => {

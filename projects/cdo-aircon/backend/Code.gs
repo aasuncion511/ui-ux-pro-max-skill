@@ -12,7 +12,7 @@ var SETTINGS = {
   PAY_METHODS: [                             // makikita lang ng customer sa quotation page
     { name: 'GCash', number: '09XX XXX XXXX', holder: 'PANGALAN NG ACCOUNT' }
   ],
-  PAY_PERCENT: 100,                          // 100 = buong bayad; 50 = 50% muna, balance pagkatapos ng service
+  PAY_PERCENT: 50,                           // 100 = buong bayad; 50 = 50% muna, balance pagkatapos ng service
   QUOTE_VALID_DAYS: 7,
   SLOTS: ['8:00 AM', '10:30 AM', '1:00 PM', '3:30 PM'],
   SLOT_MINUTES: 120,
@@ -181,11 +181,13 @@ var ACTIONS = {
     var lines = ['Hi ' + r.name + ',', 'Here is your quotation for aircon ' + r.service.toLowerCase() + ':'];
     items.forEach(function (i) { lines.push([i.label, peso_(i.amount)]); });
     lines.push(['TOTAL', peso_(total)]);
+    var bal = balance_(r);
+    if (bal > 0) lines.push(['Downpayment to book (' + SETTINGS.PAY_PERCENT + '%)', peso_(r.payNow)], ['Balance after the service', peso_(bal)]);
     if (r.quoteNote) lines.push(r.quoteNote);
     lines.push('Kung okay ka sa price, open the link below to pay, upload your proof of payment, and pick your schedule.',
       'This quotation is valid until ' + niceDate_(r.validUntil) + '.');
     if (r.channel === 'Email') mail_(r.email, 'Your quotation: ' + peso_(total) + ' (' + r.id + ')', lines, 'Pay and pick a schedule', link_(r));
-    else r.message = message_(r, lines, 'Pay and pick a schedule', 'Hi ' + r.name.split(' ')[0].slice(0, 12) + '! Quotation ' + r.id + ': ' + peso_(total) +
+    else r.message = message_(r, lines, 'Pay and pick a schedule', 'Hi ' + r.name.split(' ')[0].slice(0, 12) + '! Quotation ' + r.id + ': ' + peso_(total) + (bal > 0 ? ' (' + peso_(r.payNow) + ' down)' : '') +
       '. If okay ka, open our website, tap Check my quotation, enter ' + r.id + ' and your mobile no.');
     write_(r); // naka-save lang kapag naipadala talaga ang email
     return { ok: true };
@@ -203,18 +205,18 @@ var ACTIONS = {
     r.eventId = CalendarApp.getDefaultCalendar().createEvent(r.id + ' ' + r.service + ': ' + r.name, start,
       new Date(start.getTime() + SETTINGS.SLOT_MINUTES * 60000), {
         location: r.address,
-        description: [r.units, r.notes, 'Phone: ' + r.phone, 'Team: ' + (r.technician || '-')].filter(String).join('\n')
+        description: [r.units, r.notes, 'Phone: ' + r.phone, 'Team: ' + r.technician, 'Balance to collect: ' + peso_(balance_(r))].filter(String).join('\n')
       }).getId();
     r.status = ST.CONFIRMED;
     write_(r);
-    var balance = Number(r.total) - Number(r.payNow);
-    var lines = ['Hi ' + r.name + ',', 'Confirmed na! We received your payment and your schedule is set.'];
+    var balance = balance_(r);
+    var lines = ['Hi ' + r.name + ',', 'Confirmed na! We received your ' + (balance > 0 ? 'downpayment' : 'payment') + ' and your schedule is set.'];
     if (moved) lines.push('We changed the time based on the team’s availability. Please reply right away kung dili ka available.');
     lines.push(['Schedule', when_(r)], ['Address', r.address]);
     lines.push(['Technician', r.technician]);
     if (balance > 0) lines.push(['Balance after the service', peso_(balance)]);
     lines.push('Before the team arrives: palihug move things away from under the aircon, and make sure there is water and an outlet nearby.');
-    return { warning: tell_(r, 'Confirmed: ' + when_(r) + ' (' + r.id + ')', lines, '', 'Confirmed na, ' + r.id + '. ' + when_(r) + '. Technician: ' + r.technician.slice(0, 25) + '. Palihug clear the area under the aircon. Salamat!') ? '' : 'Confirmed, but the email was not sent. Please call the customer.' };
+    return { warning: tell_(r, 'Confirmed: ' + when_(r) + ' (' + r.id + ')', lines, '', 'Confirmed na, ' + r.id + '. ' + when_(r) + '. Technician: ' + r.technician.slice(0, 25) + (balance > 0 ? '. Balance after service: ' + peso_(balance) + '. Salamat!' : '. Palihug clear the area under the aircon. Salamat!')) ? '' : 'Confirmed, but the email was not sent. Please call the customer.' };
   },
 
   'admin.reject': function (b) {
@@ -345,6 +347,7 @@ function message_(r, lines, btn, sms) {
   }
   return SETTINGS.BUSINESS + '\n\n' + lines.map(function (l) { return Array.isArray(l) ? l.join(': ') : l; }).join('\n') + (btn ? '\n\n' + btn + ':\n' + link_(r) : '');
 }
+function balance_(r) { return Math.round((Number(r.total) - Number(r.payNow)) * 100) / 100; }
 function phone_(v) { return String(v || '').replace(/\D/g, '').slice(-10); }
 function tryMail_() { try { mail_.apply(null, arguments); return true; } catch (e) { console.error(e); return false; } }
 
