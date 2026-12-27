@@ -23,8 +23,8 @@ Gumawa ng sariling request gamit ang ibang email. Tapusin ang buong flow: quotat
 ## Araw-araw
 | Nangyari | Gagawin |
 |---|---|
-| May email na BAGONG REQUEST | Buksan ang `SITE/#admin`, tanungin ang technician kung kailangan, ilagay ang presyo, i-email ang quotation |
-| May email na MAY NAGBAYAD | Tingnan sa GCash o bank app kung pumasok ang pera, ilagay ang technician, i-confirm (puwedeng ilipat ang oras) |
+| May email na NEW REQUEST | Buksan ang `SITE/#admin`, tanungin ang technician kung kailangan, ilagay ang presyo, i-email ang quotation |
+| May email na PAYMENT SENT | Tingnan sa GCash o bank app kung pumasok ang pera, ilagay ang pangalan ng technician (required, makikita ng customer), i-confirm (puwedeng ilipat ang oras) |
 | Confirmed na | Kopyahin ang job details at ipadala sa technician |
 | Walang team sa isang araw | Ilagay ang petsa sa tab na **Blocked dates** (YYYY-MM-DD) |
 

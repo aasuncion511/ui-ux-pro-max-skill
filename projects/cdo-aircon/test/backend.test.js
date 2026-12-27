@@ -29,6 +29,11 @@ test('buong flow: request, quote, bayad, confirm, done', () => {
   ok(g.call({ action: 'admin.done', key: g.key, id: q.id }));
   assert.equal(g.store.sheets.Requests[1][4], '09171234567');
 });
+test('confirm needs a technician name, as the site promises', () => {
+  const g = boot('2026-12-28T10:00:00+08:00'); const q = quoted(g); ok(pay(g, q, '2026-12-29', '1:00 PM'));
+  assert.equal(g.call({ action: 'admin.confirm', key: g.key, id: q.id, date: '2026-12-29', time: '1:00 PM' }).ok, false);
+  assert.equal(g.store.sheets.Requests[1][2], 'For verification'); assert.equal(Object.keys(g.store.events).length, 0);
+});
 test('admin actions: kailangan ang passcode', () => {
   const g = boot('2026-12-28T10:00:00+08:00');
   for (const a of ['admin.list', 'admin.quote', 'admin.confirm', 'admin.cancel']) assert.equal(g.call({ action: a, key: 'x' }).code, 'auth');
@@ -88,7 +93,7 @@ test('kapag palpak ang email ng quote, hindi mamarkahang Quoted', () => {
 });
 test('cancel: natatanggal sa calendar', () => {
   const g = boot('2026-12-28T10:00:00+08:00'); const q = quoted(g); ok(pay(g, q, '2026-12-29', '1:00 PM'));
-  ok(g.call({ action: 'admin.confirm', key: g.key, id: q.id, date: '2026-12-30', time: '1:00 PM' }));
+  ok(g.call({ action: 'admin.confirm', key: g.key, id: q.id, date: '2026-12-30', time: '1:00 PM', technician: 'Jun' }));
   ok(g.call({ action: 'admin.cancel', key: g.key, id: q.id }));
   assert.equal(Object.keys(g.store.events).length, 0);
 });

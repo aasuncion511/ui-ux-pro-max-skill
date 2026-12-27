@@ -6,7 +6,7 @@
 
 // ---------- PALITAN ANG MGA ITO ----------
 var SETTINGS = {
-  BUSINESS: 'Fresh Start Aircon',
+  BUSINESS: 'CDO Aircon Care',
   SITE_URL: 'https://PALITAN-ITO.com/',      // kung saan naka-upload ang site
   ADMIN_EMAIL: '',                           // blangko = email ng may-ari ng Sheet
   PAY_METHODS: [                             // makikita lang ng customer sa quotation page
@@ -52,7 +52,7 @@ function doPost(e) {
     var fn = ACTIONS.hasOwnProperty(b.action) ? ACTIONS[b.action] : null;
     if (!fn) fail_('Unknown action.');
     if (b.action.indexOf('admin.') === 0 && b.key !== PropertiesService.getScriptProperties().getProperty('ADMIN_KEY')) {
-      fail_('Mali ang passcode.', 'auth');
+      fail_('Wrong passcode.', 'auth');
     }
     lock = LockService.getScriptLock();
     lock.waitLock(25000);
@@ -61,7 +61,7 @@ function doPost(e) {
     return out_({ ok: true, data: data });
   } catch (err) {
     if (!err.user) console.error(err);
-    return out_({ ok: false, code: err.code || '', error: err.user ? err.message : 'May problema sa system. Subukan ulit pagkaraan ng ilang minuto.' });
+    return out_({ ok: false, code: err.code || '', error: err.user ? err.message : 'Something went wrong on our side. Please try again after a few minutes.' });
   } finally {
     if (lock) lock.releaseLock();
   }
@@ -75,11 +75,11 @@ var ACTIONS = {
       name: text_(b.name, 80), phone: text_(b.phone, 30), email: text_(b.email, 120).toLowerCase(),
       address: text_(b.address, 300), service: text_(b.service, 40), units: text_(b.units, 500), notes: text_(b.notes, 1000)
     };
-    if (!r.name || !r.address) fail_('Kulang ang pangalan o address.');
-    if (!/^\S+@\S+\.\S+$/.test(r.email)) fail_('Pakitingnan ang email address.');
-    if (r.phone.replace(/\D/g, '').length < 10) fail_('Pakitingnan ang mobile number.');
+    if (!r.name || !r.address) fail_('Please complete your name and address.');
+    if (!/^\S+@\S+\.\S+$/.test(r.email)) fail_('Please check your email address.');
+    if (r.phone.replace(/\D/g, '').length < 10) fail_('Please check your mobile number.');
     var photos = (b.photos || []).slice(0, 3);
-    if (!r.units && !photos.length) fail_('Piliin ang klase ng aircon o magpadala ng picture.');
+    if (!r.units && !photos.length) fail_('Please choose your aircon type or send a picture.');
 
     var p = PropertiesService.getScriptProperties();
     var n = Number(p.getProperty('SEQ') || 1000) + 1;
@@ -91,15 +91,15 @@ var ACTIONS = {
     r.token = Utilities.getUuid().replace(/-/g, '');
     write_(r);
 
-    tryMail_(r.email, 'Natanggap namin ang request mo (' + r.id + ')', [
-      'Hi ' + r.name + ',', 'Natanggap na namin ang request mo para sa ' + r.service.toLowerCase() + '.',
-      ['Aircon', r.units || 'Base sa picture na pinadala mo'], ['Address', r.address],
-      'Titingnan namin ang detalye at ie-email namin sa iyo ang quotation. Wala ka pang kailangang bayaran.'
+    tryMail_(r.email, 'We got your request (' + r.id + ')', [
+      'Hi ' + r.name + ',', 'Salamat! We got your request for aircon ' + r.service.toLowerCase() + '.',
+      ['Aircon', r.units || 'Based on the picture you sent'], ['Address', r.address],
+      'We will check the details and email your quotation. Wala pa kay bayran.'
     ]);
-    tryMail_(admin_(), 'BAGONG REQUEST ' + r.id + ': ' + r.name, [
-      ['Service', r.service], ['Aircon', r.units || '(tingnan ang picture)'], ['Notes', r.notes || '-'],
+    tryMail_(admin_(), 'NEW REQUEST ' + r.id + ': ' + r.name, [
+      ['Service', r.service], ['Aircon', r.units || '(see picture)'], ['Notes', r.notes || '-'],
       ['Phone', r.phone], ['Email', r.email], ['Address', r.address], ['Pictures', String(photos.length)]
-    ], 'Gumawa ng quotation', SETTINGS.SITE_URL + '#admin');
+    ], 'Create quotation', SETTINGS.SITE_URL + '#admin');
     return { id: r.id, email: r.email };
   },
 
@@ -119,26 +119,26 @@ var ACTIONS = {
 
   'quote.pay': function (b) {
     var r = byToken_(b);
-    if (r.status !== ST.QUOTED) fail_('Naipadala na ang bayad para sa quotation na ito.', 'stale');
-    if (r.validUntil < now_('yyyy-MM-dd')) fail_('Expired na ang quotation na ito. Mag-message sa amin para sa bago.', 'stale');
-    if (!b.proof) fail_('I-upload ang proof of payment.');
+    if (r.status !== ST.QUOTED) fail_('A payment was already sent for this quotation.', 'stale');
+    if (r.validUntil < now_('yyyy-MM-dd')) fail_('This quotation has expired. Please send a new request.', 'stale');
+    if (!b.proof) fail_('Please upload your proof of payment.');
     var open = schedule_().days.some(function (d) {
       return d.date === b.date && d.times.some(function (t) { return t.time === b.time && t.open; });
     });
-    if (!open) fail_('May nauna na sa oras na iyan. Pumili ng ibang schedule.', 'slot');
+    if (!open) fail_('Naay nauna sa that time. Please pick another schedule.', 'slot');
     r.proof = saveImage_(b.proof, r.id + '-payment');
     r.payRef = text_(b.payRef, 60);
     r.paidOn = now_('yyyy-MM-dd HH:mm');
     r.date = b.date; r.time = b.time; r.status = ST.VERIFY;
     write_(r);
-    tryMail_(r.email, 'Natanggap ang proof of payment mo (' + r.id + ')', [
-      'Hi ' + r.name + ',', 'Salamat! Iche-check muna namin ang bayad at ang availability ng team. Naka-reserve muna sa iyo ang oras na ito:',
-      ['Schedule', when_(r)], 'Hintayin ang confirmation email namin bago ituring na final ang schedule.'
-    ], 'Tingnan ang status', link_(r));
-    tryMail_(admin_(), 'MAY NAGBAYAD ' + r.id + ': ' + r.name + ', ' + peso_(r.payNow), [
-      ['Dapat bayaran', peso_(r.payNow)], ['Reference no.', r.payRef || '-'], ['Gustong schedule', when_(r)],
-      'I-check muna sa GCash o bank app kung pumasok talaga ang pera bago i-confirm.'
-    ], 'I-check at i-confirm', SETTINGS.SITE_URL + '#admin');
+    tryMail_(r.email, 'We got your proof of payment (' + r.id + ')', [
+      'Hi ' + r.name + ',', 'Salamat! We will check the payment and the team’s availability first. We are holding this time for you:',
+      ['Schedule', when_(r)], 'Hulata lang ang confirmation email. Your schedule is final once you receive it.'
+    ], 'Check status', link_(r));
+    tryMail_(admin_(), 'PAYMENT SENT ' + r.id + ': ' + r.name + ', ' + peso_(r.payNow), [
+      ['Amount due', peso_(r.payNow)], ['Reference no.', r.payRef || '-'], ['Preferred schedule', when_(r)],
+      'Check your GCash or bank app first. Make sure the money is really there before you confirm.'
+    ], 'Check and confirm', SETTINGS.SITE_URL + '#admin');
     return { ok: true };
   },
 
@@ -155,12 +155,12 @@ var ACTIONS = {
 
   'admin.quote': function (b) {
     var r = byId_(b.id);
-    if (r.status !== ST.NEW && r.status !== ST.QUOTED) fail_('Hindi na puwedeng palitan ang quotation na ito.');
+    if (r.status !== ST.NEW && r.status !== ST.QUOTED) fail_('This quotation can no longer be changed.');
     var items = (b.items || []).map(function (i) {
       return { label: text_(i.label, 120).replace(/[|\n]/g, ' '), amount: Math.round(Number(i.amount) * 100) / 100 };
     }).filter(function (i) { return i.label && isFinite(i.amount); });
     var total = items.reduce(function (s, i) { return s + i.amount; }, 0);
-    if (!items.length || total <= 0) fail_('Maglagay ng kahit isang item na may presyo.');
+    if (!items.length || total <= 0) fail_('Add at least one item with a price.');
     r.items = items.map(function (i) { return i.label + ' | ' + i.amount; }).join('\n');
     r.total = String(total);
     r.payNow = String(Math.ceil(total * SETTINGS.PAY_PERCENT / 100));
@@ -168,24 +168,25 @@ var ACTIONS = {
     r.quotedOn = now_('yyyy-MM-dd');
     r.validUntil = addDays_(r.quotedOn, SETTINGS.QUOTE_VALID_DAYS);
     r.status = ST.QUOTED;
-    var lines = ['Hi ' + r.name + ',', 'Ito ang quotation para sa ' + r.service.toLowerCase() + ' mo:'];
+    var lines = ['Hi ' + r.name + ',', 'Here is your quotation for aircon ' + r.service.toLowerCase() + ':'];
     items.forEach(function (i) { lines.push([i.label, peso_(i.amount)]); });
     lines.push(['TOTAL', peso_(total)]);
     if (r.quoteNote) lines.push(r.quoteNote);
-    lines.push('Kung okay sa iyo, pindutin ang button para magbayad, i-upload ang proof of payment, at pumili ng schedule.',
-      'Valid ang quotation hanggang ' + niceDate_(r.validUntil) + '.');
-    mail_(r.email, 'Quotation mo: ' + peso_(total) + ' (' + r.id + ')', lines, 'Magbayad at pumili ng schedule', link_(r));
+    lines.push('Kung okay ka sa price, tap the button to pay, upload your proof of payment, and pick your schedule.',
+      'This quotation is valid until ' + niceDate_(r.validUntil) + '.');
+    mail_(r.email, 'Your quotation: ' + peso_(total) + ' (' + r.id + ')', lines, 'Pay and pick a schedule', link_(r));
     write_(r); // naka-save lang kapag naipadala talaga ang email
     return { ok: true };
   },
 
   'admin.confirm': function (b) {
     var r = byId_(b.id);
-    if (r.status !== ST.VERIFY) fail_('Hindi ito naghihintay ng verification.');
-    if (!/^\d{4}-\d\d-\d\d$/.test(b.date) || SETTINGS.SLOTS.indexOf(b.time) < 0) fail_('Pakitingnan ang petsa at oras.');
-    if (taken_(b.date, b.time, r.id) >= SETTINGS.TEAMS) fail_('May ibang booking na sa oras na iyan.');
+    if (r.status !== ST.VERIFY) fail_('This is not waiting for payment checking.');
+    if (!/^\d{4}-\d\d-\d\d$/.test(b.date) || SETTINGS.SLOTS.indexOf(b.time) < 0) fail_('Please check the date and time.');
+    if (taken_(b.date, b.time, r.id) >= SETTINGS.TEAMS) fail_('There is already a booking at that time.');
     var moved = b.date !== r.date || b.time !== r.time;
     r.date = b.date; r.time = b.time; r.technician = text_(b.technician, 80);
+    if (!r.technician) fail_('Add the technician’s name. The website promises it to the customer.');
     var start = Utilities.parseDate(r.date + ' ' + r.time, TZ, 'yyyy-MM-dd h:mm a');
     r.eventId = CalendarApp.getDefaultCalendar().createEvent(r.id + ' ' + r.service + ': ' + r.name, start,
       new Date(start.getTime() + SETTINGS.SLOT_MINUTES * 60000), {
@@ -195,37 +196,37 @@ var ACTIONS = {
     r.status = ST.CONFIRMED;
     write_(r);
     var balance = Number(r.total) - Number(r.payNow);
-    var lines = ['Hi ' + r.name + ',', 'Confirmed na ang bayad at ang schedule mo.'];
-    if (moved) lines.push('Inayos namin ang oras base sa availability ng team. Mag-reply agad kung hindi ka available.');
+    var lines = ['Hi ' + r.name + ',', 'Confirmed na! We received your payment and your schedule is set.'];
+    if (moved) lines.push('We changed the time based on the team’s availability. Please reply right away kung dili ka available.');
     lines.push(['Schedule', when_(r)], ['Address', r.address]);
-    if (r.technician) lines.push(['Technician', r.technician]);
-    if (balance > 0) lines.push(['Balance pagkatapos ng service', peso_(balance)]);
-    lines.push('Bago dumating ang team: ilayo ang gamit sa ilalim ng aircon, at siguraduhing may malapit na saksakan at tubig.');
-    return { warning: tryMail_(r.email, 'Confirmed: ' + when_(r) + ' (' + r.id + ')', lines) ? '' : 'Confirmed na, pero hindi naipadala ang email. Tawagan ang customer.' };
+    lines.push(['Technician', r.technician]);
+    if (balance > 0) lines.push(['Balance after the service', peso_(balance)]);
+    lines.push('Before the team arrives: palihug move things away from under the aircon, and make sure there is water and an outlet nearby.');
+    return { warning: tryMail_(r.email, 'Confirmed: ' + when_(r) + ' (' + r.id + ')', lines) ? '' : 'Confirmed, but the email was not sent. Please call the customer.' };
   },
 
   'admin.reject': function (b) {
     var r = byId_(b.id);
-    if (r.status !== ST.VERIFY) fail_('Hindi ito naghihintay ng verification.');
-    var reason = text_(b.reason, 400) || 'Hindi pa namin makita ang bayad sa account.';
+    if (r.status !== ST.VERIFY) fail_('This is not waiting for payment checking.');
+    var reason = text_(b.reason, 400) || 'We cannot find your payment in our account yet.';
     r.status = ST.QUOTED; r.date = ''; r.time = '';
     var min = addDays_(now_('yyyy-MM-dd'), 2);
     if (r.validUntil < min) r.validUntil = min; // bigyan ng oras para maitama
     write_(r);
-    return { warning: tryMail_(r.email, 'May kailangang ayusin sa bayad (' + r.id + ')', [
-      'Hi ' + r.name + ',', reason, 'Pakitingnan at i-upload ulit ang tamang proof of payment. Pipili ka ulit ng schedule. Kung sigurado kang nakabayad ka na, mag-reply sa email na ito.'
-    ], 'I-upload ulit', link_(r)) ? '' : 'Hindi naipadala ang email. Tawagan ang customer.' };
+    return { warning: tryMail_(r.email, 'Please check your payment (' + r.id + ')', [
+      'Hi ' + r.name + ',', reason, 'Please upload the correct proof of payment and pick a schedule again. Kung nakabayad na jud ka, please reply to this email.'
+    ], 'Upload again', link_(r)) ? '' : 'The email was not sent. Please call the customer.' };
   },
 
   'admin.done': function (b) {
     var r = byId_(b.id);
-    if (r.status !== ST.CONFIRMED) fail_('Confirmed na booking lang ang puwedeng markahang tapos.');
+    if (r.status !== ST.CONFIRMED) fail_('Only confirmed bookings can be marked as done.');
     r.status = ST.DONE; write_(r); return { ok: true };
   },
 
   'admin.cancel': function (b) {
     var r = byId_(b.id);
-    if (r.status === ST.DONE || r.status === ST.CANCELLED) fail_('Sarado na ang request na ito.');
+    if (r.status === ST.DONE || r.status === ST.CANCELLED) fail_('This request is already closed.');
     if (r.eventId) { var ev = CalendarApp.getDefaultCalendar().getEventById(r.eventId); if (ev) ev.deleteEvent(); }
     r.status = ST.CANCELLED; r.eventId = ''; write_(r); return { ok: true };
   }
@@ -284,12 +285,12 @@ function write_(r) {
 }
 function byId_(id) {
   var r = rows_().filter(function (x) { return x.id === id; })[0];
-  if (!r) fail_('Hindi makita ang request.');
+  if (!r) fail_('Request not found.');
   return r;
 }
 function byToken_(b) {
   var r = rows_().filter(function (x) { return x.id === b.id && x.token && x.token === b.token; })[0];
-  if (!r) fail_('Hindi makita ang quotation. Buksan ulit ang link mula sa email.', 'missing');
+  if (!r) fail_('We cannot find this quotation. Please open the link from your email again.', 'missing');
   return r;
 }
 function items_(r) {
@@ -299,8 +300,8 @@ function items_(r) {
 // ---------- FILES ----------
 function saveImage_(dataUrl, name) {
   var m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+\/=]+)$/.exec(String(dataUrl));
-  if (!m) fail_('Picture lang (JPG o PNG) ang puwedeng i-upload.');
-  if (m[2].length > 4000000) fail_('Masyadong malaki ang picture.');
+  if (!m) fail_('Please upload a picture only (JPG or PNG).');
+  if (m[2].length > 4000000) fail_('The picture is too big.');
   return DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty('FOLDER'))
     .createFile(Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], name)).getUrl();
 }

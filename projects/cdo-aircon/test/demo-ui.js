@@ -12,11 +12,11 @@
     if (location.hash !== '#inbox') return;
     const v = document.getElementById('view'); document.getElementById('home').hidden = true; v.hidden = false;
     const esc = s => s.replace(/[&<>]/g, c => '&#' + c.charCodeAt(0) + ';');
-    v.innerHTML = '<div class="sheet"><h1 style="font-size:2.4rem">Mga email na ipapadala</h1><p>Ganito ang matatanggap ng customer at ng admin sa totoong site. Gumagana ang mga button.</p><div>' +
-      (g.store.mails.slice().reverse().map((m, i) => '<details class="mail"' + (i ? '' : ' open') + '><summary>' + esc(m.subject) + '<br><span class="fine" style="font-weight:400">Para sa ' + (m.to === 'admin@example.com' ? 'iyo (admin)' : esc(m.to)) + '</span></summary>' + m.htmlBody + '</details>').join('') || '<p>Wala pa. Gumawa muna ng request sa Website.</p>') + '</div></div>';
+    v.innerHTML = '<div class="sheet"><h1 style="font-size:2.4rem">Emails that will be sent</h1><p>This is what the customer and the admin receive on the real site. The buttons work.</p><div>' +
+      (g.store.mails.slice().reverse().map((m, i) => '<details class="mail"' + (i ? '' : ' open') + '><summary>' + esc(m.subject) + '<br><span class="fine" style="font-weight:400">To ' + (m.to === 'admin@example.com' ? 'you (admin)' : esc(m.to)) + '</span></summary>' + m.htmlBody + '</details>').join('') || '<p>None yet. Send a request on the Website first.</p>') + '</div></div>';
     scrollTo({ top: 0, behavior: 'instant' });
   }
   // sample request para may laman ang admin
-  g.call({ action: 'request', name: 'Sample Customer', phone: '0900 000 0000', email: 'sample@example.com', address: 'Sample St., Carmen, Cagayan de Oro', service: 'Cleaning', units: '2 x Split type (1.5 HP)', notes: 'Nasa 2nd floor ang isa' });
+  g.call({ action: 'request', name: 'Sample Customer', phone: '0900 000 0000', email: 'sample@example.com', address: 'Sample St., Carmen, Cagayan de Oro', service: 'Cleaning', units: '2 x Split type (1.5 HP)', notes: 'Naa sa 2nd floor ang usa' });
   draw();
 })();
