@@ -15,7 +15,7 @@ Kapag may binago sa `Code.gs`: **Deploy > Manage deployments > Edit > New versio
 ## 2. Website
 1. Sa `site/config.js`, i-paste ang `/exec` URL sa `API_URL`. Ilagay ang phone at Messenger link. Kapag walang Messenger link, hindi lalabas ang Messenger sa form.
 2. I-upload ang laman ng `site/` sa hosting mo. Huwag isama ang `test/`.
-3. Kung iba ang pangalan ng negosyo: palitan sa `config.js`, sa `SETTINGS`, at sa `<title>` ng `index.html`.
+3. Kung iba ang pangalan ng negosyo: palitan ang `BUSINESS` at `BY` sa `config.js`, sa `SETTINGS`, at sa `<title>` ng `index.html`.
 
 ## 3. Test bago i-launch
 Gumawa ng sariling request gamit ang ibang email. Tapusin ang buong flow: quotation, pili ng schedule, confirm, Job Order, bayad, JOB DONE. Tingnan kung dumating ang emails (pati Spam) at kung lumabas sa Google Calendar.
@@ -49,7 +49,7 @@ Huwag baguhin ang ayos ng columns o ang status sa tab na **Requests**. Ang JOB D
 Palitan ang SITE ng totoong link.
 
 **Instant reply** (Meta Business Suite > Inbox > Automations)
-> Hi! Salamat sa imong message. Para sa aircon cleaning or repair, send your request here (2 minutes): SITE
+> Hi! Salamat sa pag-message sa Fresh Start Cleaning Services. Para sa aircon cleaning or repair, send your request here (2 minutes): SITE
 > We send the price first. No downpayment. Pay after the service by GCash or Maya.
 
 **Saved reply: tagpila**

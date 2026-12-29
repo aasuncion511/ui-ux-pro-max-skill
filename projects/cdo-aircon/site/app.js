@@ -36,6 +36,7 @@
 
   // ---------- home ----------
   document.querySelectorAll('[data-biz]').forEach(e => e.textContent = C.BUSINESS);
+  document.querySelectorAll('[data-by]').forEach(e => { e.textContent = C.BY ? 'by ' + C.BY : ''; e.hidden = !C.BY; });
   const TITLE = document.title = C.BUSINESS + ' | Aircon cleaning and repair in Cagayan de Oro';
   $('skip').addEventListener('click', e => { if (home.hidden) { e.preventDefault(); view.querySelector('h1')?.focus(); } });
   const contacts = [

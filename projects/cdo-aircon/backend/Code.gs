@@ -7,6 +7,7 @@
 // ---------- PALITAN ANG MGA ITO ----------
 var SETTINGS = {
   BUSINESS: 'CDO Aircon Care',
+  BY: 'Fresh Start Cleaning Services',       // "by ..." sa emails at messages (hindi sa SMS, para 1 text lang). Blangko = hindi lalabas
   SITE_URL: 'https://PALITAN-ITO.com/',      // kung saan naka-upload ang site
   ADMIN_EMAIL: '',                           // blangko = email ng may-ari ng Sheet
   PAY_METHODS: [                             // makikita lang ng customer sa quotation page
@@ -422,7 +423,7 @@ function mail_(to, subject, lines, btn, url) {
   MailApp.sendEmail({
     to: to, subject: subject, name: SETTINGS.BUSINESS, replyTo: admin_(),
     body: lines.map(function (l) { return Array.isArray(l) ? l.join(': ') : l; }).join('\n\n') + (btn ? '\n\n' + btn + ': ' + url : ''),
-    htmlBody: '<div style="font:16px/1.5 Arial,sans-serif;color:#1c2622;max-width:520px;margin:auto"><div style="background:#114a9c;color:#fff;padding:14px 18px;font-size:20px;font-weight:bold">' + esc_(SETTINGS.BUSINESS) + '</div><div style="padding:4px 18px 18px;background:#ffffff">' + html + '</div></div>'
+    htmlBody: '<div style="font:16px/1.5 Arial,sans-serif;color:#1c2622;max-width:520px;margin:auto"><div style="background:#114a9c;color:#fff;padding:14px 18px;font-size:20px;font-weight:bold">' + esc_(SETTINGS.BUSINESS) + (SETTINGS.BY ? '<div style="font-size:14px;font-weight:normal">by ' + esc_(SETTINGS.BY) + '</div>' : '') + '</div><div style="padding:4px 18px 18px;background:#ffffff">' + html + '</div></div>'
   });
 }
 /** Email = automatic. Messenger, Viber, SMS = ise-save ang message para maipadala mo mula sa Admin. */
@@ -434,7 +435,7 @@ function message_(r, lines, btn, sms) {
   if (r.channel === 'SMS') { // walang link at walang special characters: 1 text lang ang bayad, at hindi maba-block
     return (SETTINGS.BUSINESS + ': ' + sms).replace(/₱/g, 'P').normalize('NFD').replace(/[^\x20-\x7e]/g, '');
   }
-  return SETTINGS.BUSINESS + '\n\n' + lines.map(function (l) { return Array.isArray(l) ? l.join(': ') : l; }).join('\n') + (btn ? '\n\n' + btn + ':\n' + link_(r) : '');
+  return SETTINGS.BUSINESS + (SETTINGS.BY ? ' by ' + SETTINGS.BY : '') + '\n\n' + lines.map(function (l) { return Array.isArray(l) ? l.join(': ') : l; }).join('\n') + (btn ? '\n\n' + btn + ':\n' + link_(r) : '');
 }
 function pay_() { return SETTINGS.PAY_METHODS.filter(function (m) { return m.number; }); }
 function payNames_() { return pay_().map(function (m) { return m.name; }).join(' or '); }

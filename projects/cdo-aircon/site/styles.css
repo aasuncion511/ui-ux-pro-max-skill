@@ -174,3 +174,6 @@ footer .wrap,#cta{display:grid;gap:20px;justify-items:start}footer .fine{color:v
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 /* Windows high contrast: huwag mawala ang "napili" na itsura */
 @media(forced-colors:active){.pick input:checked+span,.type.on,.cal button[aria-pressed=true],.tabs button[aria-pressed=true]{outline:3px solid Highlight;outline-offset:-3px}}
+
+.logo{flex-direction:column;align-items:flex-start;justify-content:center;min-width:0;line-height:1.1}.logo small{font-weight:500;font-size:.78rem;line-height:1.3;letter-spacing:0;color:var(--soft)}.top .btn{flex:none}@media(max-width:350px){.logo small{font-size:.7rem}}
+@media(max-width:640px){.top{flex-wrap:wrap}.logo{flex:1 1 7.5em}}
