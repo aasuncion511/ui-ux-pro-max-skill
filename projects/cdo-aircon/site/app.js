@@ -42,7 +42,8 @@
   const contacts = [
     C.PHONE && `<a href="tel:${esc(C.PHONE.replace(/[^\d+]/g, ''))}">Call or text ${esc(C.PHONE)}</a>`,
     C.VIBER && `<a href="viber://chat?number=${encodeURIComponent('+63' + C.VIBER.replace(/\D/g, '').slice(-10))}">Message us on Viber</a>`,
-    C.MESSENGER && `<a href="${esc(C.MESSENGER)}">Messenger</a>`,
+    C.MESSENGER && `<a href="${esc(C.MESSENGER)}">Message us on Messenger</a>`,
+    C.FACEBOOK && `<a href="${esc(C.FACEBOOK)}">See our Facebook Page</a>`,
     C.EMAIL && `<a href="mailto:${esc(C.EMAIL)}">${esc(C.EMAIL)}</a>`].filter(Boolean).join('');
   document.querySelectorAll('.contacts').forEach(p => { p.innerHTML = contacts; });
   document.querySelectorAll('[data-svc]').forEach(a => a.addEventListener('click', () => { const r = document.querySelector(`[name=service][value="${a.dataset.svc}"]`); r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }));

@@ -14,7 +14,7 @@ var SETTINGS = {
     { name: 'GCash', number: '09XX XXX XXXX', holder: 'PANGALAN NG ACCOUNT' },
     { name: 'Maya', number: '', holder: '' } // blangkong number = hindi lalabas
   ],
-  REVIEW_LINKS: { Facebook: '', Google: '' }, // link ng Reviews ng Page at ng Google Business Profile. Blangko = hindi lalabas
+  REVIEW_LINKS: { Facebook: 'https://www.facebook.com/freshstartcleaningservicescdo/reviews', Google: '' }, // link ng Reviews ng Page at ng Google Business Profile. Blangko = hindi lalabas
   REMIND_HOUR: 17,                           // oras ng paalala, isang araw bago ang service
   WAIT_MINUTES: 30,                          // gaano katagal maghihintay ang team kung walang tao
   QUOTE_VALID_DAYS: 7,

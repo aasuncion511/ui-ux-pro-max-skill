@@ -110,7 +110,7 @@ test('JOB DONE tick sa Sheet: isang review request, parehong link; hindi na mauu
   assert.equal(ok(g.call({ action: 'quote.get', ...q })).reviews.length, 2);
 });
 test('done nang walang review link: pasasalamat lang; SMS: walang link at 1 text', () => {
-  for (const [o, re] of [[{}, /Naay problema/], [LINKS, /honest review/]]) {
+  for (const [o, re] of [[{ settings: { REVIEW_LINKS: { Facebook: '', Google: '' } } }, /Naay problema/], [LINKS, /honest review/]]) {
     const g = boot('2026-12-28T10:00:00+08:00', o); const { id } = ok(g.call({ ...REQ, email: '', channel: 'SMS' }));
     ok(g.call({ action: 'admin.quote', key: g.key, id, items: [{ label: 'a', amount: 12500 }] }));
     const q = ok(g.call({ action: 'quote.find', id, phone: REQ.phone })); ok(pay(g, q, '2026-12-29', '1:00 PM')); ok(yes(g, id, '2026-12-29', '1:00 PM'));

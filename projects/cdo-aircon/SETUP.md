@@ -21,7 +21,7 @@ Kapag may binago sa `Code.gs`: **Deploy > Manage deployments > Edit > New versio
 Gumawa ng sariling request gamit ang ibang email. Tapusin ang buong flow: quotation, pili ng schedule, confirm, Job Order, bayad, JOB DONE. Tingnan kung dumating ang emails (pati Spam) at kung lumabas sa Google Calendar.
 
 ## Review links
-- **Facebook:** buksan ang Reviews tab ng Page at kopyahin ang link. Dapat naka-on ang reviews sa Page.
+- **Facebook:** nakalagay na. Buksan ito gamit ang ibang account para matiyak na may nakikitang Reviews. Dapat naka-on ang reviews sa Page.
 - **Google:** sa Google Business Profile, piliin ang **Ask for reviews** at kopyahin ang link.
 
 Ilagay sa `REVIEW_LINKS`. Pareho ang ipinapadala sa lahat ng tapos na customer. Huwag piliin ang masasaya lang, at huwag magbigay ng kapalit para sa review.
