@@ -38,18 +38,19 @@
   document.querySelectorAll('[data-biz]').forEach(e => e.textContent = C.BUSINESS);
   const TITLE = document.title = C.BUSINESS + ' | Aircon cleaning and repair in Cagayan de Oro';
   $('skip').addEventListener('click', e => { if (home.hidden) { e.preventDefault(); view.querySelector('h1')?.focus(); } });
-  $('contacts').innerHTML = [
+  const contacts = [
     C.PHONE && `<a href="tel:${esc(C.PHONE.replace(/[^\d+]/g, ''))}">Call or text ${esc(C.PHONE)}</a>`,
     C.VIBER && `<a href="viber://chat?number=${encodeURIComponent('+63' + C.VIBER.replace(/\D/g, '').slice(-10))}">Message us on Viber</a>`,
     C.MESSENGER && `<a href="${esc(C.MESSENGER)}">Messenger</a>`,
     C.EMAIL && `<a href="mailto:${esc(C.EMAIL)}">${esc(C.EMAIL)}</a>`].filter(Boolean).join('');
+  document.querySelectorAll('.contacts').forEach(p => { p.innerHTML = contacts; });
+  document.querySelectorAll('[data-svc]').forEach(a => a.addEventListener('click', () => { const r = document.querySelector(`[name=service][value="${a.dataset.svc}"]`); r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }));
 
-  const S = 'fill="var(--white)" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"', L = 'fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round"', A = 'fill="none" stroke="var(--air)" stroke-width="3" stroke-linecap="round"';
-  const TYPES = [
-    ['window', 'Window type', 'Usa ka box sa bungbong', `<rect x="22" y="14" width="96" height="66" rx="5" ${S}/><path d="M32 26H84M32 36H84M32 46H84M32 56H84M32 66H84" ${L}/><path d="M92 14V80" ${L}/><circle cx="105" cy="34" r="6" ${L}/><circle cx="105" cy="56" r="6" ${L}/>`],
-    ['split', 'Split type', 'Taas nga unit, naay lain sa gawas', `<rect x="8" y="10" width="124" height="34" rx="7" ${S}/><path d="M18 34H122" ${L}/><path d="M36 54q-4 8-12 11M70 54v13M104 54q4 8 12 11" ${A}/>`],
-    ['floor', 'Floor type', 'Stands on the floor', `<rect x="44" y="4" width="52" height="86" rx="6" ${S}/><path d="M52 16H88M52 24H88M52 32H88" ${L}/><path d="M44 42H96M56 76H84" ${L}/><circle cx="70" cy="54" r="4" ${L}/>`],
-    ['cassette', 'Cassette', 'Square, sa kisame', `<path d="M6 22H134" ${L}/><path d="M36 22H104L124 58H16Z" ${S}/><path d="M50 32H90L100 48H40Z" ${L}/><path d="M34 68q-4 8-12 11M70 68v13M106 68q4 8 12 11" ${A}/>`]
+  const TYPES = [ // key = pangalan ng litrato: img/type-<key>.webp
+    ['window', 'Window type', 'Usa ka box sa bungbong'],
+    ['split', 'Split type', 'Taas nga unit, naay lain sa gawas'],
+    ['floor', 'Floor type', 'Stands on the floor'],
+    ['cassette', 'Cassette', 'Square, sa kisame']
   ];
   const qty = {}; let photos = [];
   const inverter = () => document.querySelector('[name=inverter]:checked')?.value || '';
@@ -58,8 +59,8 @@
     $('mixed').hidden = !many; if (!many) m.checked = false; $('mixhint').hidden = !m.checked;
   };
   $('inverter').addEventListener('change', drawInverter);
-  $('types').innerHTML = TYPES.map(([k, n, d, svg]) => { const p = C.FROM_PRICE[k];
-      return `<div class="type" data-type="${k}"><button type="button" data-add="${k}" aria-pressed="false"><svg viewBox="0 0 140 92" aria-hidden="true">${svg}</svg><b>${n}</b><small>${d}</small>${p ? `<small>From ${peso(p)}</small>` : ''}</button>
+  $('types').innerHTML = TYPES.map(([k, n, d]) => { const p = C.FROM_PRICE[k];
+      return `<div class="type" data-type="${k}"><button type="button" data-add="${k}" aria-pressed="false"><img src="img/type-${k}.webp" width="420" height="420" loading="lazy" alt=""><b>${n}</b><small>${d}</small>${p ? `<small>From ${peso(p)}</small>` : ''}</button>
       <div class="qty"><button type="button" data-q="${k}" data-d="-1" aria-label="Less ${n}" disabled>−</button><span aria-live="polite">0</span><button type="button" data-q="${k}" data-d="1" aria-label="Add ${n}">+</button></div></div>`; }).join('');
   const drawTypes = () => { // i-update lang, huwag buuin ulit, para mabasa ng screen reader ang bagong bilang
     document.querySelectorAll('.type').forEach(t => { const q = qty[t.dataset.type] || 0, out = t.querySelector('.qty span');

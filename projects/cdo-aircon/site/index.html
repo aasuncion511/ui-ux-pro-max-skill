@@ -7,8 +7,8 @@
 <meta name="description" content="Aircon cleaning and repair for homes in Cagayan de Oro. Request online, get your quotation, then pick your schedule.">
 <meta property="og:title" content="Aircon cleaning and repair in Cagayan de Oro">
 <meta property="og:description" content="Tell us your aircon type or send a picture. We will send your quotation.">
-<meta name="theme-color" content="#ffc21a">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ffc21a'/%3E%3Crect x='4' y='8' width='24' height='9' rx='2.5' fill='%23fff' stroke='%230d2c3a' stroke-width='2'/%3E%3Cpath d='M9 21v4M16 21v5M23 21v4' stroke='%230b4a8f' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23114a9c'/%3E%3Crect x='4' y='8' width='24' height='9' rx='2.5' fill='%23fff' stroke='%230d2c3a' stroke-width='2'/%3E%3Cpath d='M9 21v4M16 21v5M23 21v4' stroke='%23fff' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -21,45 +21,41 @@
 
 <main id="home">
   <section class="hero">
+    <picture><source media="(max-width:1080px)" srcset="img/hero-m.webp" width="900" height="669"><img src="img/hero.webp" width="1800" height="820" fetchpriority="high" alt="Split type aircon nga gilimpyohan, with a plastic cover catching the dirty water"></picture>
     <div class="wrap">
       <div class="say">
         <h1 lang="ceb">Limpyo nga aircon, bugnaw nga balay.</h1>
-        <p>Aircon cleaning and repair for homes in Cagayan de Oro. Ingna lang mi unsa nga type imong aircon, or send a picture. We will send you the price.</p>
-        <a class="btn" href="#request">Get a free quotation</a>
-        <p class="fine">Walay bayad ang quotation. Mobayad ra ka if okay ka sa price.</p>
-        <a class="dark" href="#check">Naa kay request number? Check my quotation</a>
-      </div>
-      <div class="unit" aria-hidden="true">
-        <svg viewBox="0 0 560 210">
-          <path d="M30 14H530Q546 14 546 30V146Q546 176 516 176H44Q14 176 14 146V30Q14 14 30 14Z" fill="var(--white)" stroke="var(--ink)" stroke-width="5"/>
-          <path d="M16 34H544" stroke="var(--cool)" stroke-width="7"/>
-          <path d="M52 30H508" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-dasharray="26 12"/>
-          <path d="M16 112H544" stroke="var(--ink)" stroke-width="3"/>
-          <circle cx="500" cy="88" r="5" fill="var(--blue)"/><path d="M462 88H484" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/>
-          <path d="M42 128H518V152Q518 160 508 160H52Q42 160 42 152Z" fill="var(--ink)"/>
-          <path d="M60 138H500" stroke="var(--mute)" stroke-width="3" stroke-dasharray="4 14"/>
-          <path class="louver" d="M38 150H522L506 184Q504 190 496 190H64Q56 190 54 184Z" fill="var(--white)" stroke="var(--ink)" stroke-width="5" stroke-linejoin="round"/>
-        </svg>
+        <p>Aircon cleaning and repair for homes in Cagayan de Oro. We send the price first. Ikaw ang mag-decide.</p>
+        <p class="ask" id="ask" lang="ceb">Unsa imong kailangan?</p>
+        <div class="start" role="group" aria-labelledby="ask">
+          <a class="btn" href="#request" data-svc="Cleaning">Cleaning</a>
+          <a class="btn" href="#request" data-svc="Repair">Repair</a>
+          <a class="btn ghost" href="#request" data-svc="Check-up">Not sure</a>
+        </div>
+        <p class="fine">Walay bayad ang quotation. <a class="dark" href="#check">Check my quotation</a></p>
       </div>
     </div>
-    <svg class="air" viewBox="0 0 1200 420" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M640 0H1080C1090 130 1140 220 1200 262V420H0V330C300 330 590 220 640 0Z" fill="var(--ice)"/>
-      <g fill="none" stroke="var(--cool-2)" stroke-width="5" stroke-linecap="round">
-        <path d="M720 30C690 190 520 300 250 352"/><path d="M800 40C780 230 640 330 430 380"/>
-        <path d="M880 30C880 210 820 310 690 372"/><path d="M960 40C970 200 1000 290 1060 350"/>
-      </g>
-    </svg>
   </section>
 
-  <section class="ice" id="how">
+  <section class="how" id="how">
     <div class="wrap">
-      <h2>Dali ra kaayo, 4 steps lang</h2>
-      <ol class="steps">
-        <li><h3>Send a request</h3><p>Pilia ang type sa imong aircon, or send a picture.</p></li>
-        <li><h3>Get your quotation</h3><p>We send the price to your phone or email. Ikaw ang mag-decide.</p></li>
-        <li><h3>Pay 50% if okay ka</h3><p>Send the downpayment and upload your proof. Balance after the service. No refund, rebooking lang.</p></li>
-        <li><h3>Pick your schedule</h3><p>Pwede ugma or the day after, depending on the team’s availability.</p></li>
-      </ol>
+      <div>
+        <h2>From request to schedule</h2>
+        <ol class="steps">
+          <li><h3>Send a request</h3><p>Pilia ang type sa imong aircon, or send a picture.</p></li>
+          <li><h3>Get your quotation</h3><p>We send the price to your phone or email. Kung dili ka okay sa price, walay problema, wala kay bayran.</p></li>
+          <li><h3>Pay 50% kung okay ka</h3><p>Send the downpayment and upload your proof. Balance after the service. No refund, rebooking lang.</p></li>
+          <li><h3>Pick your schedule</h3><p>Pwede ugma or the day after, depending on the team’s availability.</p></li>
+        </ol>
+      </div>
+      <figure class="msg">
+        <figcaption>Ing-ani ang quotation nga imong madawat. <b>Sample lang, dili actual price.</b></figcaption>
+        <div class="bubble">
+          <p>Hi Ana, here is your quotation.</p>
+          <dl class="lines"><div class="amt"><dt>Cleaning: 1 x Split type, Inverter</dt><dd>₱2,000</dd></div><div class="total amt"><dt>Total</dt><dd>₱2,000</dd></div><div class="amt"><dt>50% downpayment</dt><dd>₱1,000</dd></div><div class="amt"><dt>Balance after the service</dt><dd>₱1,000</dd></div></dl>
+          <p>Kung okay ka sa price, open the link to pay and pick your schedule.</p>
+        </div>
+      </figure>
     </div>
   </section>
 
@@ -146,27 +142,40 @@
 
   <section class="does">
     <div class="wrap">
-      <div>
-        <h2>Cleaning</h2>
-        <p>For an aircon that still works, pero hinay na ang hangin, baho, or dugay na wala nalimpyohan.</p>
-        <ul><li>Filter and cover cleaning</li><li>Coil and blower washing</li><li>Drain cleaning to help prevent leaks</li><li>Outdoor unit included for split type</li><li>Cooling test before the team leaves</li></ul>
+      <h2>Cleaning</h2>
+      <p class="lead">For an aircon that still works, pero hinay na ang hangin, baho, or dugay na wala nalimpyohan.</p>
+      <div class="day">
+        <figure class="big"><img src="img/prep.webp" width="1100" height="733" loading="lazy" alt="Bedroom with the bed covered in plastic, a ladder, sprayer, pail and tool bag ready"><figcaption><b>Before the team arrives</b> Palihug clear the space under the aircon. Kailangan sab ug tubig and an outlet nearby.</figcaption></figure>
+        <figure><img src="img/filter.webp" width="760" height="950" loading="lazy" alt="Two aircon filters side by side, one full of dust and one washed"><figcaption><b>Makuha ang hugaw</b> Filter, cover, coil, blower and drain are cleaned. Outdoor unit included for split type.</figcaption></figure>
+        <figure><img src="img/cool.webp" width="760" height="950" loading="lazy" alt="Clean bedroom with a split type aircon turned on"><figcaption><b>Bugnaw na usab</b> We do a cooling test before the team leaves. Then you pay the balance.</figcaption></figure>
       </div>
-      <div>
-        <h2>Repair</h2>
-        <p>For an aircon that is dili bugnaw, leaking, saba, or dili na mo-on.</p>
-        <ul><li>Check-up to find the real problem</li><li>Clear explanation unsa ang ayuhon</li><li>Separate quotation if a part needs replacing</li><li>Walay extra work unless you agree first</li></ul>
-      </div>
+      <p class="fine">Sample photos lang ni to show the service. Dili ni litrato sa among past jobs.</p>
+    </div>
+  </section>
+
+  <section class="fix">
+    <img src="img/repair.webp" width="1100" height="733" loading="lazy" alt="Outdoor unit with its side panel open, a clamp meter and screwdriver on top">
+    <div>
+      <h2>Repair</h2>
+      <p>For an aircon that is dili bugnaw, leaking, saba, or dili na mo-on.</p>
+      <ul><li>Check-up to find the real problem</li><li>Clear explanation unsa ang ayuhon</li><li>Separate quotation if a part needs replacing</li><li>Walay extra work unless you agree first</li></ul>
+      <a class="btn" href="#request" data-svc="Repair">Request a repair</a>
     </div>
   </section>
 
   <section class="trust">
     <div class="wrap">
-      <h2 lang="ceb">Kabalo ka kinsa ang moadto sa inyong balay</h2>
       <div>
-        <p><b>Price first.</b> Klaro ang presyo in writing. Walay surprise.</p>
-        <p><b>Name of the technician.</b> Naa sa confirmation message, before the team arrives.</p>
-        <p><b>Your approval, always.</b> Kung naay dugang nga sira, we send a new quotation first. Walay trabaho unless you agree.</p>
+        <h2 lang="ceb">Nagduha-duha ka? Pangutana lang una.</h2>
+        <p>Daghan na ang scam online. Before you send any money, klaro dapat ni tanan.</p>
+        <p class="contacts"></p>
       </div>
+      <dl>
+        <div><dt>You see the price first</dt><dd>Klaro ang presyo in writing. Dugang nga sira? We send a new quotation first. Walay trabaho unless you agree.</dd></div>
+        <div><dt>You know who is coming</dt><dd>Ang name sa technician naa sa confirmation message, before the team arrives.</dd></div>
+        <div><dt>50% lang, not the full price</dt><dd>Pay the balance after the service, to the same GCash account. Ayaw ihatag ug cash sa team.</dd></div>
+        <div><dt>Kung kami ang dili makaadto</dt><dd>We return your full downpayment.</dd></div>
+      </dl>
     </div>
   </section>
 
@@ -176,12 +185,12 @@
       <div>
         <details open><summary>Tagpila ang aircon cleaning?</summary><p>It depends on the type, size and number of units, ug kung lisod ba abuton. Mao nga quotation sa una, so you know the exact price before you pay.</p></details>
         <details><summary lang="ceb">Pwede ba ugma dayon?</summary><p>Yes, if there is still an open slot. The calendar in your quotation shows the open times for the next 2 working days. If fully booked na, it shows the earliest available day.</p></details>
-        <details><summary>Wala ko kabalo unsa nga type akong aircon.</summary><p>Walang problema. Take a picture of the whole aircon and add it to the form. Kung naay sticker sa kilid, include that too.</p></details>
+        <details><summary>Wala ko kabalo unsa nga type akong aircon.</summary><p>Walang problema, okay lang. Take a picture of the whole aircon and add it to the form. Kung naay sticker sa kilid, include that too.</p></details>
         <details><summary>Unsaon kung guba, and I don’t know the problem?</summary><p>We quote the check-up first. Once the technician finds the problem, we give you a separate quotation for the repair. Ikaw gihapon ang mag-decide.</p></details>
         <details><summary lang="ceb">Kanus-a ko mobayad?</summary><p>Only if okay ka sa quotation. 50% downpayment para ma-book imong schedule, then pay the balance after the service. Same GCash account, not cash to the team. The payment details are in your quotation. We check the downpayment first, then confirm your schedule.</p></details>
         <details><summary>Pwede ba ilipat ang schedule?</summary><p>Yes, once, basta tell us before the day of service.</p></details>
-        <details><summary>Unsaon if mag-cancel ko?</summary><p>No refund sa downpayment, rebooking lang. Message us and we set a new date, using the downpayment you already paid. Kung kami ang dili makaadto, we return your full downpayment.</p></details>
-        <details><summary>Unsaon if walay tawo sa balay pag-abot sa team?</summary><p>The team waits up to 30 minutes. After that, 30% of your downpayment is deducted and we rebook you on the next available date and time. Example: if your downpayment is ₱1,000, ₱300 is deducted and ₱700 is used for your new schedule.</p></details>
+        <details><summary>Unsaon kung mag-cancel ko?</summary><p>No refund sa downpayment, rebooking lang. Message us and we set a new date, using the downpayment you already paid. Kung kami ang dili makaadto, we return your full downpayment.</p></details>
+        <details><summary>Unsaon kung walay tawo sa balay pag-abot sa team?</summary><p>The team waits up to 30 minutes. After that, 30% of your downpayment is deducted and we rebook you on the next available date and time. Example: if your downpayment is ₱1,000, ₱300 is deducted and ₱700 is used for your new schedule.</p></details>
       </div>
     </div>
   </section>
@@ -191,10 +200,10 @@
 <main id="view" hidden></main>
   <footer>
     <div class="wrap">
-      <div id="cta"><h2 lang="ceb">Init na ba sa balay?</h2>
+      <div id="cta"><h2 lang="ceb">Dugay na ba nga wala malimpyohi imong aircon?</h2>
       <a class="btn" href="#request">Get a free quotation</a>
       <p><a class="dark" href="#check">Check my quotation</a></p></div>
-      <p id="contacts"></p>
+      <p class="contacts"></p>
       <p class="fine"><span data-biz></span>, Cagayan de Oro City</p>
     </div>
   </footer>
