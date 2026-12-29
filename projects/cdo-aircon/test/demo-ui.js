@@ -3,9 +3,9 @@
   css.textContent = '.demo{background:#0d2c3a;color:#fff;font-size:.95rem;padding:8px 16px;display:flex;flex-wrap:wrap;gap:2px 18px;align-items:center;justify-content:center}.demo a{color:#fff;font-weight:700;padding:8px 0}.mail{border-top:2px solid var(--cool)}.mail p{max-width:none}.mail table p{margin:0}';
   document.head.append(css); bar.className = 'demo'; document.body.prepend(bar);
   let skew = 0; // sa preview lang: tumatalon ang oras para masubukan ang 'No one home'
-  const g = makeGas(DEMO_SRC, { now: () => Date.now() + skew, settings: { SITE_URL: '', PAY_METHODS: window.DEMO_PAY || [{ name: 'GCash (sample)', number: '0900 000 0000', holder: 'Sample Account Name' }] }, onMail: draw });
+  const g = makeGas(DEMO_SRC, { now: () => Date.now() + skew, settings: { SITE_URL: '', PAY_METHODS: window.DEMO_PAY || [{ name: 'GCash', number: '0900 000 0000', holder: 'Sample Account Name' }], REVIEW_LINKS: { Facebook: 'https://www.facebook.com/', Google: 'https://www.google.com/maps' } }, onMail: draw });
   let sent = 0;
-  window.DEMO = { key: g.store.props.ADMIN_KEY, call: b => new Promise(r => setTimeout(() => { if (b.noShow) jump(b); r(g.call(b)); }, 350)), file: u => g.store.files[u] || '' };
+  window.DEMO = { key: g.store.props.ADMIN_KEY, call: b => new Promise(r => setTimeout(() => { if (b.action === 'admin.noshow') jump(b); r(g.call(b)); }, 350)), file: u => g.store.files[u] || '' };
   function jump(b) {
     const x = g.call({ action: 'admin.list', key: b.key }), row = x.ok && x.data.rows.find(r => r.id === b.id); if (!row || !row.date) return;
     const m = /(\d+):(\d+) (AM|PM)/.exec(row.time), h = m[1] % 12 + (m[3] === 'PM' ? 12 : 0);

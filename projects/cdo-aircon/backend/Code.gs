@@ -10,32 +10,34 @@ var SETTINGS = {
   SITE_URL: 'https://PALITAN-ITO.com/',      // kung saan naka-upload ang site
   ADMIN_EMAIL: '',                           // blangko = email ng may-ari ng Sheet
   PAY_METHODS: [                             // makikita lang ng customer sa quotation page
-    { name: 'GCash', number: '09XX XXX XXXX', holder: 'PANGALAN NG ACCOUNT' }
+    { name: 'GCash', number: '09XX XXX XXXX', holder: 'PANGALAN NG ACCOUNT' },
+    { name: 'Maya', number: '', holder: '' } // blangkong number = hindi lalabas
   ],
-  PAY_PERCENT: 50,                           // 100 = buong bayad; 50 = 50% muna, balance pagkatapos ng service
+  REVIEW_LINKS: { Facebook: '', Google: '' }, // link ng Reviews ng Page at ng Google Business Profile. Blangko = hindi lalabas
+  REMIND_HOUR: 17,                           // oras ng paalala, isang araw bago ang service
   WAIT_MINUTES: 30,                          // gaano katagal maghihintay ang team kung walang tao
-  NOSHOW_PERCENT: 30,                        // bawas sa downpayment kapag lumampas doon. Kapag binago, baguhin din ang Questions sa index.html
   QUOTE_VALID_DAYS: 7,
   SLOTS: ['8:00 AM', '10:30 AM', '1:00 PM', '3:30 PM'],
   SLOT_MINUTES: 120,
   TEAMS: 1,                                  // ilang team ang sabay na makakapagtrabaho
   CLOSED_WEEKDAYS: [0],                      // 0 = Linggo, 1 = Lunes ... 6 = Sabado
-  WINDOW_DAYS: 2,                            // 2 araw mula sa araw ng bayad
-  MIN_LEAD_HOURS: 12                         // para hindi mabook ang 8 AM kung 11 PM na nagbayad
+  WINDOW_DAYS: 2,                            // 2 araw mula sa araw ng pagpili
+  MIN_LEAD_HOURS: 12                         // para hindi mabook ang 8 AM kung 11 PM na pumili
 };
 // -----------------------------------------
 
 var TZ = 'Asia/Manila';
 var COLS = ['id', 'created', 'status', 'name', 'phone', 'email', 'address', 'service', 'units', 'notes',
-  'photos', 'items', 'total', 'payNow', 'quoteNote', 'quotedOn', 'validUntil', 'payRef', 'proof', 'paidOn',
-  'date', 'time', 'technician', 'eventId', 'token', 'channel', 'message', 'moves', 'fee'];
+  'photos', 'items', 'total', 'quoteNote', 'quotedOn', 'validUntil', 'date', 'time', 'technician',
+  'payRef', 'proof', 'paidOn', 'eventId', 'token', 'channel', 'message', 'moves', 'noShows', 'reminded', 'doneOn', 'techPhone', 'jobOrder'];
+var TICK = COLS.length + 1; // checkbox na JOB DONE, sa kanan ng lahat ng columns
 var CHANNELS = ['Messenger', 'Viber', 'SMS', 'Email']; // Email lang ang automatic. Ang iba ay ipapadala mo mula sa phone mo: libre.
-var ST = { NEW: 'New', QUOTED: 'Quoted', VERIFY: 'For verification', CONFIRMED: 'Confirmed', REBOOK: 'Rebooking', DONE: 'Done', CANCELLED: 'Cancelled' };
+var ST = { NEW: 'New', QUOTED: 'Quoted', BOOKED: 'To confirm', CONFIRMED: 'Confirmed', REBOOK: 'Rebooking', DONE: 'Done', CANCELLED: 'Cancelled' };
 
 /** Patakbuhin nang ISANG beses. Gagawa ng tabs, folder at admin passcode. */
 function setup() {
   var ss = SpreadsheetApp.getActive();
-  sheet_('Requests', COLS);
+  sheet_('Requests', COLS).getRange(1, TICK).setValue('JOB DONE (tick)');
   sheet_('Blocked dates', ['date (YYYY-MM-DD)', 'reason']);
   var p = PropertiesService.getScriptProperties();
   p.setProperty('SHEET_ID', ss.getId());
@@ -43,6 +45,9 @@ function setup() {
   if (!p.getProperty('FOLDER')) p.setProperty('FOLDER', DriveApp.createFolder(SETTINGS.BUSINESS + ' - photos').getId());
   CalendarApp.getDefaultCalendar();
   MailApp.getRemainingDailyQuota();
+  ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('remindTomorrow').timeBased().everyDays(1).atHour(SETTINGS.REMIND_HOUR).inTimezone(TZ).create();
+  ScriptApp.newTrigger('jobDoneTick').forSpreadsheet(ss).onEdit().create();
   Logger.log('ADMIN PASSCODE: ' + p.getProperty('ADMIN_KEY'));
 }
 
@@ -119,46 +124,61 @@ var ACTIONS = {
     var r = byToken_(b);
     var v = {
       id: r.id, status: r.status, name: r.name, address: r.address, service: r.service, units: r.units,
-      items: items_(r), total: Number(r.total), payNow: Number(r.payNow), note: r.quoteNote, validUntil: r.validUntil,
-      date: r.date, time: r.time, moved: !!r.moves, fee: Number(r.fee || 0), wait: SETTINGS.WAIT_MINUTES, noShow: SETTINGS.NOSHOW_PERCENT
+      items: items_(r), total: Number(r.total), note: r.quoteNote, validUntil: r.validUntil,
+      date: r.date, time: r.time, technician: r.technician, moved: !!r.moves, wait: SETTINGS.WAIT_MINUTES, pay: payNames_(), paid: !!r.proof
     };
     if (r.status === ST.QUOTED) {
       v.expired = r.validUntil < now_('yyyy-MM-dd');
-      if (!v.expired) { v.payMethods = SETTINGS.PAY_METHODS; v.schedule = schedule_(); }
+      if (!v.expired) v.schedule = schedule_();
     }
-    if (r.status === ST.CONFIRMED) v.payMethods = SETTINGS.PAY_METHODS; // para sa balance
+    if (r.status === ST.CONFIRMED) v.payMethods = pay_();
+    if (r.status === ST.DONE) v.reviews = reviews_();
     return v;
   },
 
-  'quote.pay': function (b) {
+  /** Walang bayad sa pag-book. Hawak ang oras habang tinitingnan ng admin ang team. */
+  'quote.book': function (b) {
     var r = byToken_(b);
-    if (r.status !== ST.QUOTED) fail_('A payment was already sent for this quotation.', 'stale');
+    if (r.status !== ST.QUOTED) fail_('A schedule was already picked for this quotation.', 'stale');
     if (r.validUntil < now_('yyyy-MM-dd')) fail_('This quotation has expired. Please send a new request.', 'stale');
-    if (!b.proof) fail_('Please upload your proof of payment.');
     var open = schedule_().days.some(function (d) {
       return d.date === b.date && d.times.some(function (t) { return t.time === b.time && t.open; });
     });
     if (!open) fail_('Naay nauna sa that time. Please pick another schedule.', 'slot');
+    r.date = b.date; r.time = b.time; r.status = ST.BOOKED; r.message = '';
+    write_(r);
+    if (r.channel === 'Email') tryMail_(r.email, 'We got your schedule (' + r.id + ')', [
+      'Hi ' + r.name + ',', 'Salamat! We will check the team’s availability first. We are holding this time for you:',
+      ['Schedule', when_(r)], 'Wala pa kay bayran. Hulata lang ang confirmation email. Your schedule is final once you receive it.'
+    ], 'Check status', link_(r));
+    tryMail_(admin_(), 'SCHEDULE PICKED ' + r.id + ': ' + r.name + ', ' + when_(r), [
+      ['Schedule', when_(r)], ['Service', r.service], ['Aircon', r.units || '(see picture)'], ['Address', r.address], ['Phone', r.phone], ['Total', peso_(r.total)],
+      'Ask the technician, then confirm.'
+    ], 'Confirm the booking', SETTINGS.SITE_URL + '#admin');
+    return { ok: true };
+  },
+
+  /** Pagkatapos ng service: screenshot ng GCash o Maya. Hindi nito minamarkahang tapos ang job; ang admin ang titingin sa app. */
+  'quote.pay': function (b) {
+    var r = byToken_(b);
+    if (r.status !== ST.CONFIRMED) fail_('This booking is not waiting for a payment.', 'stale');
+    if (r.proof) fail_('We already have your proof of payment.', 'stale');
+    if (!b.proof) fail_('Please upload your proof of payment.');
     r.proof = saveImage_(b.proof, r.id + '-payment');
     r.payRef = text_(b.payRef, 60);
     r.paidOn = now_('yyyy-MM-dd HH:mm');
-    r.date = b.date; r.time = b.time; r.status = ST.VERIFY; r.message = '';
     write_(r);
-    if (r.channel === 'Email') tryMail_(r.email, 'We got your proof of payment (' + r.id + ')', [
-      'Hi ' + r.name + ',', 'Salamat! We will check the payment and the team’s availability first. We are holding this time for you:',
-      ['Schedule', when_(r)], 'Hulata lang ang confirmation email. Your schedule is final once you receive it.'
-    ], 'Check status', link_(r));
-    tryMail_(admin_(), 'PAYMENT SENT ' + r.id + ': ' + r.name + ', ' + peso_(r.payNow), [
-      ['Amount due', peso_(r.payNow)], ['Reference no.', r.payRef || '-'], ['Preferred schedule', when_(r)],
-      'Check your GCash or bank app first. Make sure the money is really there before you confirm.'
-    ], 'Check and confirm', SETTINGS.SITE_URL + '#admin');
+    tryMail_(admin_(), 'PAYMENT SENT ' + r.id + ': ' + r.name + ', ' + peso_(r.total), [
+      ['Amount due', peso_(r.total)], ['Reference no.', r.payRef || '-'],
+      'Open your GCash or Maya app first. If the money is really there, tell the team they can go, then tick JOB DONE.'
+    ], 'Open Admin', SETTINGS.SITE_URL + '#admin');
     return { ok: true };
   },
 
   // ---------- ADMIN ----------
   'admin.list': function () {
     return {
-      percent: SETTINGS.PAY_PERCENT, slots: SETTINGS.SLOTS, wait: SETTINGS.WAIT_MINUTES, noShow: SETTINGS.NOSHOW_PERCENT, next: next_(),
+      slots: SETTINGS.SLOTS, wait: SETTINGS.WAIT_MINUTES, next: next_(), reviews: reviews_().length, pay: payNames_(),
       rows: rows_().slice(-300).reverse().map(function (r) {
         var o = {}; COLS.forEach(function (c) { if (c !== 'token' && c !== 'eventId') o[c] = r[c]; });
         o.items = items_(r); return o;
@@ -176,7 +196,6 @@ var ACTIONS = {
     if (!items.length || total <= 0) fail_('Add at least one item with a price.');
     r.items = items.map(function (i) { return i.label + ' | ' + i.amount; }).join('\n');
     r.total = String(total);
-    r.payNow = String(Math.ceil(total * SETTINGS.PAY_PERCENT / 100));
     r.quoteNote = text_(b.note, 600);
     r.quotedOn = now_('yyyy-MM-dd');
     r.validUntil = addDays_(r.quotedOn, SETTINGS.QUOTE_VALID_DAYS);
@@ -184,100 +203,88 @@ var ACTIONS = {
     var lines = ['Hi ' + r.name + ',', 'Here is your quotation for aircon ' + r.service.toLowerCase() + ':'];
     items.forEach(function (i) { lines.push([i.label, peso_(i.amount)]); });
     lines.push(['TOTAL', peso_(total)]);
-    var bal = balance_(r);
-    if (bal > 0) lines.push(['Downpayment to book (' + SETTINGS.PAY_PERCENT + '%)', peso_(r.payNow)], ['Balance after the service', peso_(bal)]);
     if (r.quoteNote) lines.push(r.quoteNote);
-    lines.push('If you cancel, no refund, rebooking lang.');
-    lines.push(waitRule_());
-    lines.push('Kung okay ka sa price, open the link below to pay, upload your proof of payment, and pick your schedule.',
+    lines.push('No downpayment. ' + payRule_(), waitRule_());
+    lines.push('Kung okay ka sa price, open the link below and pick your schedule.',
       'This quotation is valid until ' + niceDate_(r.validUntil) + '.');
-    if (r.channel === 'Email') mail_(r.email, 'Your quotation: ' + peso_(total) + ' (' + r.id + ')', lines, 'Pay and pick a schedule', link_(r));
-    else r.message = message_(r, lines, 'Pay and pick a schedule', 'Hi ' + r.name.split(' ')[0].slice(0, 12) + '! Quotation ' + r.id + ': ' + peso_(total) + (bal > 0 ? ' (' + peso_(r.payNow) + ' down)' : '') +
-      '. If okay ka, open our website, tap Check my quotation, enter ' + r.id + ' and your mobile no.');
+    if (r.channel === 'Email') mail_(r.email, 'Your quotation: ' + peso_(total) + ' (' + r.id + ')', lines, 'Pick a schedule', link_(r));
+    else r.message = message_(r, lines, 'Pick a schedule', 'Hi ' + r.name.split(' ')[0].slice(0, 12) + '! Quotation ' + r.id + ': ' + peso_(total) +
+      '. No downpayment. If okay ka, open our website, tap Check my quotation, enter ' + r.id + ' and your mobile no.');
     write_(r); // naka-save lang kapag naipadala talaga ang email
     return { ok: true };
   },
 
   'admin.confirm': function (b) {
     var r = byId_(b.id), again = r.status === ST.CONFIRMED || r.status === ST.REBOOK; // again = inilipat o ni-rebook
-    if (r.status !== ST.VERIFY && !again) fail_('This is not waiting for payment checking.');
+    if (r.status !== ST.BOOKED && !again) fail_('The customer has not picked a schedule yet.');
     if (!/^\d{4}-\d\d-\d\d$/.test(b.date) || SETTINGS.SLOTS.indexOf(b.time) < 0) fail_('Please check the date and time.');
     if (taken_(b.date, b.time, r.id) >= SETTINGS.TEAMS) fail_('There is already a booking at that time.');
     var moved = b.date !== r.date || b.time !== r.time;
     var tech = text_(b.technician, 80);
     if (!tech) fail_('Add the technician’s name. The website promises it to the customer.');
+    var tel = text_(b.techPhone, 30);
+    if (tel && !/^(0|63)?9\d{9}$/.test(tel.replace(/\D/g, ''))) fail_('Please check the technician’s mobile number.');
+    if (again && !moved && tech === r.technician && tel !== r.techPhone) { r.techPhone = tel; r.jobOrder = ''; write_(r); return { quiet: true }; } // number lang ang binago: walang message sa customer
     if (again && !moved && tech === r.technician) fail_('Nothing changed yet. Pick a new date, time or technician.');
-    if (again && moved) r.moves = String(Number(r.moves || 0) + 1);
+    if (r.status === ST.CONFIRMED && moved) r.moves = String(Number(r.moves || 0) + 1);
+    if (moved) r.reminded = '';
+    r.techPhone = tel; r.jobOrder = '';
     r.date = b.date; r.time = b.time; r.technician = tech;
     var old = r.eventId;
     var start = Utilities.parseDate(r.date + ' ' + r.time, TZ, 'yyyy-MM-dd h:mm a');
     r.eventId = CalendarApp.getDefaultCalendar().createEvent(r.id + ' ' + r.service + ': ' + r.name, start,
       new Date(start.getTime() + SETTINGS.SLOT_MINUTES * 60000), {
         location: r.address,
-        description: [r.units, r.notes, 'Phone: ' + r.phone, 'Team: ' + r.technician, 'Balance (GCash to the office, not cash to the team): ' + peso_(balance_(r))].filter(String).join('\n')
+        description: [r.units, r.notes, 'Phone: ' + r.phone, 'Team: ' + r.technician, 'To pay after the job (' + payNames_() + ' only, no cash): ' + peso_(r.total)].filter(String).join('\n')
       }).getId();
     if (old) { var ev = CalendarApp.getDefaultCalendar().getEventById(old); if (ev) ev.deleteEvent(); }
     r.status = ST.CONFIRMED;
     write_(r);
-    var balance = balance_(r);
-    var lines = ['Hi ' + r.name + ',', again ? 'Your booking is updated. Please check the new details.' : 'Confirmed na! We received your ' + (balance > 0 ? 'downpayment' : 'payment') + ' and your schedule is set.'];
+    var lines = ['Hi ' + r.name + ',', again ? 'Your booking is updated. Please check the new details.' : 'Confirmed na imong schedule!'];
     if (moved && !again) lines.push('We changed the time based on the team’s availability. Please reply right away kung dili ka available.');
-    lines.push(['Schedule', when_(r)], ['Address', r.address]);
-    lines.push(['Technician', r.technician]);
-    if (balance > 0) {
-      lines.push(['Balance after the service', peso_(balance)]);
-      lines.push('Please pay the balance by ' + SETTINGS.PAY_METHODS.map(function (m) { return m.name + ' ' + m.number + ' (' + m.holder + ')'; }).join(' or ') + ', not cash to the team.');
-    }
-    if (!r.moves) lines.push('Need to move the schedule? You can move it once, basta tell us before the day of service. If you cancel, no refund, rebooking lang.');
+    lines.push(['Schedule', when_(r)], ['Address', r.address], ['Technician', r.technician], ['To pay after the service', peso_(r.total)]);
+    lines.push(payRule_());
+    pay_().forEach(function (m) { lines.push([m.name, m.number + ' (' + m.holder + ')']); });
+    if (!r.moves) lines.push('Need to move or cancel? Just tell us before the day of service. You can move it once.');
     lines.push(waitRule_());
     lines.push('Before the team arrives: palihug move things away from under the aircon, and make sure there is water and an outlet nearby.');
-    return { warning: tell_(r, (again ? 'New schedule: ' : 'Confirmed: ') + when_(r) + ' (' + r.id + ')', lines, '', (again ? 'New schedule, ' : 'Confirmed na, ') + r.id + '. ' + when_(r) + '. Technician: ' + r.technician.slice(0, 25) + (balance > 0 ? '. Balance after service: ' + peso_(balance) + ' by GCash' + '. Salamat!' : '. Palihug clear the area under the aircon. Salamat!')) ? '' : 'Confirmed, but the email was not sent. Please call the customer.' };
+    return { warning: tell_(r, (again ? 'New schedule: ' : 'Confirmed: ') + when_(r) + ' (' + r.id + ')', lines, 'Open my booking', (again ? 'New schedule, ' : 'Confirmed na, ') + r.id + '. ' + when_(r) + '. Technician: ' + r.technician.slice(0, 20) + '. Pay ' + peso_(r.total) + ' after the job, ' + payNames_() + ' only.') ? '' : 'Confirmed, but the email was not sent. Please call the customer.' };
   },
 
-  'admin.reject': function (b) {
-    var r = byId_(b.id);
-    if (r.status !== ST.VERIFY) fail_('This is not waiting for payment checking.');
-    var reason = text_(b.reason, 400) || 'We cannot find your payment in our account yet.';
-    r.status = ST.QUOTED; r.date = ''; r.time = '';
-    var min = addDays_(now_('yyyy-MM-dd'), 2);
-    if (r.validUntil < min) r.validUntil = min; // bigyan ng oras para maitama
-    write_(r);
-    return { warning: tell_(r, 'Please check your payment (' + r.id + ')', [
-      'Hi ' + r.name + ',', reason, 'Please upload the correct proof of payment and pick a schedule again. Kung nakabayad na jud ka, please reply to this message.'
-    ], 'Upload again', 'We cannot find your payment for ' + r.id + ' yet. Please open our website, tap Check my quotation, and upload it again. Salamat!') ? '' : 'The email was not sent. Please call the customer.' };
-  },
+  /** Naipadala na ang Job Order sa technician. Nabubura kapag nagbago ang schedule o technician. */
+  'admin.joborder': function (b) { var r = byId_(b.id); if (r.status !== ST.CONFIRMED) fail_('Only confirmed bookings have a Job Order.'); r.jobOrder = now_('yyyy-MM-dd HH:mm'); write_(r); return { at: r.jobOrder }; },
 
   'admin.sent': function (b) { var r = byId_(b.id); r.message = ''; write_(r); return { ok: true }; },
 
+  /** Isang tick = tapos ang job, bayad na, at may hiling na review. Parehong link para sa lahat ng customer, masaya man o hindi. */
   'admin.done': function (b) {
-    var r = byId_(b.id);
+    var r = byId_(b.id), links = reviews_();
     if (r.status !== ST.CONFIRMED) fail_('Only confirmed bookings can be marked as done.');
-    r.status = ST.DONE; write_(r); return { ok: true };
+    r.status = ST.DONE; r.doneOn = now_('yyyy-MM-dd HH:mm'); r.message = ''; write_(r);
+    req_().getRange(r._row, TICK).setValue(true);
+    var lines = ['Hi ' + r.name + ',', 'Salamat kaayo! We received your payment of ' + peso_(r.total) + ' and your aircon ' + r.service.toLowerCase() + ' is done.'];
+    if (links.length) {
+      lines.push('Kumusta ang service? Your honest review, good or bad, helps other homeowners in CDO:');
+      links.forEach(function (l) { lines.push([l.name, l.url]); });
+    }
+    lines.push('Naay problema sa aircon? Just reply to this message.');
+    return { warning: tell_(r, 'Salamat! Your aircon ' + r.service.toLowerCase() + ' is done (' + r.id + ')', lines, '', 'Salamat! ' + r.id + ' is done and paid.' +
+      (links.length ? ' Your honest review helps us. On our website, tap Check my quotation, enter ' + r.id + '.' : ' Naay problema? Text us.')) ? '' : 'Done, but the email was not sent.' };
   },
 
-  /** Nag-cancel ang customer (walang bawas) o walang tao pagkatapos ng WAIT_MINUTES (noShow: may bawas): walang refund, nakatabi ang bayad para sa rebooking, bakante ulit ang oras. */
-  'admin.hold': function (b) {
+  /** Walang tao pagkatapos ng WAIT_MINUTES: bakante ulit ang oras, ire-rebook. */
+  'admin.noshow': function (b) {
     var r = byId_(b.id);
-    if (r.status !== ST.CONFIRMED) fail_('Only confirmed bookings can be kept for rebooking.');
-    var cut = 0;
-    if (b.noShow) {
-      if (Utilities.parseDate(r.date + ' ' + r.time, TZ, 'yyyy-MM-dd h:mm a').getTime() + SETTINGS.WAIT_MINUTES * 60000 > new Date().getTime())
-        fail_('The ' + SETTINGS.WAIT_MINUTES + ' minutes of waiting are not over yet.');
-      cut = Math.min(Math.round(Number(r.payNow) * SETTINGS.NOSHOW_PERCENT / 100), Number(r.payNow) - Number(r.fee || 0));
-      r.fee = String(Number(r.fee || 0) + cut);
-    }
+    if (r.status !== ST.CONFIRMED) fail_('Only confirmed bookings can be moved to rebooking.');
+    if (Utilities.parseDate(r.date + ' ' + r.time, TZ, 'yyyy-MM-dd h:mm a').getTime() + SETTINGS.WAIT_MINUTES * 60000 > new Date().getTime())
+      fail_('The ' + SETTINGS.WAIT_MINUTES + ' minutes of waiting are not over yet.');
     if (r.eventId) { var ev = CalendarApp.getDefaultCalendar().getEventById(r.eventId); if (ev) ev.deleteEvent(); }
-    r.status = ST.REBOOK; r.eventId = ''; r.date = ''; r.time = ''; write_(r);
-    var left = peso_(Number(r.payNow) - Number(r.fee || 0));
-    if (b.noShow) return { warning: tell_(r, 'For rebooking (' + r.id + ')', [
-      'Hi ' + r.name + ',', 'Our team waited ' + SETTINGS.WAIT_MINUTES + ' minutes, pero walay tawo sa balay.',
-      ['Deducted from your downpayment (' + SETTINGS.NOSHOW_PERCENT + '%)', peso_(cut)], ['Left for your rebooking', left], ['New balance after the service', peso_(balance_(r))],
-      'We will rebook you on the next available date and time. Please message us para ma-confirm.'
-    ], '', 'We waited ' + SETTINGS.WAIT_MINUTES + ' mins, ' + r.id + ', no one home. ' + peso_(cut) + ' deducted, ' + left + ' left for rebooking. Text us for the next open date.') ? '' : 'Saved, but the email was not sent. Please call the customer.' };
+    r.noShows = String(Number(r.noShows || 0) + 1);
+    r.status = ST.REBOOK; r.eventId = ''; r.date = ''; r.time = ''; r.reminded = ''; write_(r);
     return { warning: tell_(r, 'For rebooking (' + r.id + ')', [
-      'Hi ' + r.name + ',', 'Your schedule is cancelled. Your payment of ' + left + ' is not refundable, but you can use it to rebook.',
-      'Please message us your new date and time.'
-    ], '', 'Schedule cancelled, ' + r.id + '. No refund, but you can use your ' + left + ' to rebook. Text us your new date. Salamat!') ? '' : 'Saved, but the email was not sent. Please call the customer.' };
+      'Hi ' + r.name + ',', 'Our team waited ' + SETTINGS.WAIT_MINUTES + ' minutes, pero walay tawo sa balay.',
+      'We can rebook you on the next available date and time. Please message us para ma-confirm.'
+    ], '', 'We waited ' + SETTINGS.WAIT_MINUTES + ' mins for ' + r.id + ', pero walay tawo sa balay. Text us so we can rebook you on the next open date.') ? '' : 'Saved, but the email was not sent. Please call the customer.' };
   },
 
   'admin.cancel': function (b) {
@@ -287,6 +294,47 @@ var ACTIONS = {
     r.status = ST.CANCELLED; r.eventId = ''; r.message = ''; write_(r); return { ok: true };
   }
 };
+
+// ---------- AUTOMATIC (naka-install ng setup) ----------
+/** Araw-araw: paalala sa mga naka-schedule bukas, at listahan para sa admin. */
+function remindTomorrow() {
+  var lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    var day = addDays_(now_('yyyy-MM-dd'), 1), list = rows_().filter(function (r) { return r.status === ST.CONFIRMED && r.date === day; });
+    if (!list.length) return;
+    var out = ['Do not send the team until the customer replies YES.'], toSend = 0;
+    list.forEach(function (r) {
+      if (r.reminded !== day && !r.message) { // huwag burahin ang message na hindi pa naipapadala
+        var ok = tell_(r, 'Reminder: aircon ' + r.service.toLowerCase() + ' ugma, ' + r.time + ' (' + r.id + ')', [
+          'Hi ' + r.name + ',', 'Reminder lang: ugma na ang imong aircon ' + r.service.toLowerCase() + '.',
+          ['Schedule', when_(r)], ['Address', r.address], ['Technician', r.technician], ['To pay after the service', peso_(r.total)],
+          payRule_(), 'Please reply YES para ma-confirm nga naay tawo sa balay.'
+        ], '', 'Ugma na, ' + r.id + ', ' + r.time + '. Pay ' + peso_(r.total) + ' after the job, ' + payNames_() + ' only. Reply YES if naay tawo sa balay.');
+        if (ok) { r.reminded = day; write_(r); }
+      }
+      if (r.message) toSend++;
+      out.push([r.time + ', ' + r.technician, r.name + ', ' + r.phone + (r.message ? ' (message to send)' : '') + (r.jobOrder ? '' : ' (Job Order not sent)')]);
+    });
+    if (toSend) out.push(toSend + ' message(s) to send from your phone. Open Admin, Scheduled.');
+    tryMail_(admin_(), 'TOMORROW: ' + list.length + ' job(s), ' + niceDate_(day), out, 'Open Admin', SETTINGS.SITE_URL + '#admin');
+  } finally { lock.releaseLock(); }
+}
+/** Ticked ang JOB DONE sa Sheet: pareho ng button sa Admin. Kung hindi puwede, natatanggal ang tick. */
+function jobDoneTick(e) {
+  var s = e.range.getSheet();
+  if (s.getName() !== 'Requests' || e.range.getColumn() !== TICK || e.range.getRow() < 2 || String(e.value).toUpperCase() !== 'TRUE') return;
+  var lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    var r = rows_().filter(function (x) { return x._row === e.range.getRow(); })[0];
+    if (!r) fail_('No booking in this row.');
+    var w = ACTIONS['admin.done']({ id: r.id }).warning;
+    SpreadsheetApp.getActive().toast(w || (r.channel === 'Email' ? 'Done. The thank-you email was sent.' : 'Done. Open Admin to send the ' + r.channel + ' message.'));
+  } catch (err) {
+    if (!err.user) console.error(err);
+    e.range.setValue(false);
+    SpreadsheetApp.getActive().toast(err.user ? err.message : 'Something went wrong. Please use Admin.');
+  } finally { lock.releaseLock(); }
+}
 
 // ---------- SCHEDULE ----------
 /** Unang WINDOW_DAYS na bukas na araw mula bukas. Kung puno lahat, hahanap ng pinakamaagang araw na may bakante. */
@@ -309,7 +357,7 @@ function schedule_() {
 }
 function taken_(date, time, exceptId) {
   return rows_().filter(function (r) {
-    return r.date === date && r.time === time && r.id !== exceptId && (r.status === ST.VERIFY || r.status === ST.CONFIRMED);
+    return r.date === date && r.time === time && r.id !== exceptId && (r.status === ST.BOOKED || r.status === ST.CONFIRMED);
   }).length;
 }
 
@@ -337,6 +385,7 @@ function write_(r) {
     var v = String(r[c] == null ? '' : r[c]);
     return /^[=+\-@']/.test(v) ? "'" + v : v; // hindi puwedeng maging formula ang input ng customer
   })]);
+  if (!r._row) s.getRange(row, TICK).insertCheckboxes(); // sa row lang na ito: ang checkbox sa blangkong rows ay binibilang ng getLastRow
   cache_ = null;
 }
 function byId_(id) {
@@ -366,14 +415,14 @@ function saveImage_(dataUrl, name) {
 function mail_(to, subject, lines, btn, url) {
   var html = lines.map(function (l) {
     return Array.isArray(l)
-      ? '<table role="presentation" width="100%" style="border-top:1px solid #cfe3ea"><tr><td style="padding:8px 0;color:#456270">' + esc_(l[0]) + '</td><td align="right" style="padding:8px 0;font-weight:bold">' + esc_(l[1]) + '</td></tr></table>'
+      ? '<table role="presentation" width="100%" style="border-top:1px solid #d5dfcf"><tr><td style="padding:8px 0;color:#4b5a53">' + esc_(l[0]) + '</td><td align="right" style="padding:8px 0;font-weight:bold">' + (/^https:\/\//.test(l[1]) ? '<a href="' + esc_(l[1]) + '" style="color:#114a9c">Leave a review</a>' : esc_(l[1])) + '</td></tr></table>'
       : '<p style="margin:14px 0">' + esc_(l) + '</p>';
   }).join('');
-  if (btn) html += '<p style="margin:24px 0"><a href="' + esc_(url) + '" style="background:#0b4a8f;color:#fff;padding:14px 22px;border-radius:10px;text-decoration:none;font-weight:bold;display:inline-block">' + esc_(btn) + '</a></p>';
+  if (btn) html += '<p style="margin:24px 0"><a href="' + esc_(url) + '" style="background:#114a9c;color:#fff;padding:14px 22px;border-radius:8px;text-decoration:none;font-weight:bold;display:inline-block">' + esc_(btn) + '</a></p>';
   MailApp.sendEmail({
     to: to, subject: subject, name: SETTINGS.BUSINESS, replyTo: admin_(),
     body: lines.map(function (l) { return Array.isArray(l) ? l.join(': ') : l; }).join('\n\n') + (btn ? '\n\n' + btn + ': ' + url : ''),
-    htmlBody: '<div style="font:16px/1.5 Arial,sans-serif;color:#0d2c3a;max-width:520px;margin:auto"><div style="background:#ffc21a;padding:14px 18px;font-size:20px;font-weight:bold">' + esc_(SETTINGS.BUSINESS) + '</div><div style="padding:4px 18px 18px;background:#f4fafc">' + html + '</div></div>'
+    htmlBody: '<div style="font:16px/1.5 Arial,sans-serif;color:#1c2622;max-width:520px;margin:auto"><div style="background:#114a9c;color:#fff;padding:14px 18px;font-size:20px;font-weight:bold">' + esc_(SETTINGS.BUSINESS) + '</div><div style="padding:4px 18px 18px;background:#ffffff">' + html + '</div></div>'
   });
 }
 /** Email = automatic. Messenger, Viber, SMS = ise-save ang message para maipadala mo mula sa Admin. */
@@ -387,8 +436,11 @@ function message_(r, lines, btn, sms) {
   }
   return SETTINGS.BUSINESS + '\n\n' + lines.map(function (l) { return Array.isArray(l) ? l.join(': ') : l; }).join('\n') + (btn ? '\n\n' + btn + ':\n' + link_(r) : '');
 }
-function balance_(r) { return Math.round((Number(r.total) - Number(r.payNow) + Number(r.fee || 0)) * 100) / 100; }
-function waitRule_() { return 'Please be home at your schedule. The team waits up to ' + SETTINGS.WAIT_MINUTES + ' minutes. After that, ' + SETTINGS.NOSHOW_PERCENT + '% of your downpayment is deducted and we rebook you on the next available date and time.'; }
+function pay_() { return SETTINGS.PAY_METHODS.filter(function (m) { return m.number; }); }
+function payNames_() { return pay_().map(function (m) { return m.name; }).join(' or '); }
+function payRule_() { return 'Please pay by ' + payNames_() + ' after the service, before the team leaves. No cash.'; }
+function reviews_() { return Object.keys(SETTINGS.REVIEW_LINKS).map(function (n) { return { name: n, url: SETTINGS.REVIEW_LINKS[n] }; }).filter(function (l) { return /^https:\/\//.test(l.url); }); }
+function waitRule_() { return 'Please be home at your schedule. The team waits up to ' + SETTINGS.WAIT_MINUTES + ' minutes. After that, we rebook you on the next available date and time.'; }
 /** Unang bakanteng oras, para sa rebooking. */
 function next_() {
   var days = schedule_().days;

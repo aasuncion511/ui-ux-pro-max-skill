@@ -5,9 +5,9 @@ Libre lahat ng gamit dito maliban sa domain: Google Sheet, Apps Script, Gmail, D
 ## 1. Backend (mga 10 minuto)
 1. Gumawa ng bagong Google Sheet gamit ang Google account ng negosyo. Doon manggagaling ang emails at doon papasok ang calendar.
 2. **Extensions > Apps Script**. Burahin ang laman at i-paste ang buong `backend/Code.gs`.
-3. Sa taas ng file, ayusin ang `SETTINGS`: `SITE_URL` (may `/` sa dulo), `PAY_METHODS` (GCash o bangko), oras, araw na sarado, ilang team.
+3. Sa taas ng file, ayusin ang `SETTINGS`: `SITE_URL` (may `/` sa dulo), `PAY_METHODS` (GCash at Maya; ang blangko ay hindi lalabas), `REVIEW_LINKS`, oras, araw na sarado, ilang team.
 4. Sa Project Settings, gawing **Asia/Manila** ang time zone.
-5. Piliin ang function na `setup`, pindutin ang **Run**, at payagan ang permissions. Kopyahin ang **ADMIN PASSCODE** sa Execution log. Huwag itong ibahagi.
+5. Piliin ang function na `setup`, pindutin ang **Run**, at payagan ang permissions. Ini-install din nito ang paalala tuwing 5 PM at ang **JOB DONE** tick sa Sheet. Kopyahin ang **ADMIN PASSCODE** sa Execution log. Huwag itong ibahagi.
 6. **Deploy > New deployment > Web app**. Execute as: **Me**. Who has access: **Anyone**. Kopyahin ang URL na nagtatapos sa `/exec`.
 
 Kapag may binago sa `Code.gs`: **Deploy > Manage deployments > Edit > New version**. Kung hindi, luma pa rin ang gagana.
@@ -18,34 +18,57 @@ Kapag may binago sa `Code.gs`: **Deploy > Manage deployments > Edit > New versio
 3. Kung iba ang pangalan ng negosyo: palitan sa `config.js`, sa `SETTINGS`, at sa `<title>` ng `index.html`.
 
 ## 3. Test bago i-launch
-Gumawa ng sariling request gamit ang ibang email. Tapusin ang buong flow: quotation, upload, confirm. Tingnan kung dumating ang emails (pati Spam) at kung lumabas sa Google Calendar.
+Gumawa ng sariling request gamit ang ibang email. Tapusin ang buong flow: quotation, pili ng schedule, confirm, Job Order, bayad, JOB DONE. Tingnan kung dumating ang emails (pati Spam) at kung lumabas sa Google Calendar.
+
+## Review links
+- **Facebook:** buksan ang Reviews tab ng Page at kopyahin ang link. Dapat naka-on ang reviews sa Page.
+- **Google:** sa Google Business Profile, piliin ang **Ask for reviews** at kopyahin ang link.
+
+Ilagay sa `REVIEW_LINKS`. Pareho ang ipinapadala sa lahat ng tapos na customer. Huwag piliin ang masasaya lang, at huwag magbigay ng kapalit para sa review.
 
 ## Araw-araw
-| Nangyari | Gagawin |
-|---|---|
-| May email na NEW REQUEST | Buksan ang `SITE/#admin`, tanungin ang technician kung kailangan, ilagay ang presyo, gawin ang message. Email: automatic. Messenger, Viber, SMS: pindutin ang button, i-send, tapos **Mark as sent** |
-| May email na PAYMENT SENT | Tingnan sa GCash o bank app kung pumasok ang pera, ilagay ang pangalan ng technician (required, makikita ng customer), i-confirm (puwedeng ilipat ang oras), at i-send ang confirmation |
-| Confirmed na | Kopyahin ang job details at ipadala sa technician |
-| Nagpalipat ng schedule | Sa **Scheduled**, buksan ang **Change schedule or technician**, i-save, at i-send ang bagong message. Isang beses lang ayon sa website |
-| May dagdag na sira | Magpagawa ng bagong request at mag-send ng bagong quotation. Huwag simulan hangga't hindi pumapayag ang customer |
-| Tapos na ang service | Tingnan kung pumasok ang balance sa GCash, saka pindutin ang **Balance received, mark as done** |
-| Walang tao sa bahay | Hihintayin ng team nang 30 minutes, tapos tatawag sa iyo. Pindutin ang **No one home after 30 minutes, deduct 30%**. Kukuwentahin ng system ang bawas at bagong balance, at ilalagay ang susunod na bakanteng oras |
-| Nag-cancel ang customer | Pindutin ang **Customer cancelled, keep for rebooking**. Walang refund. Mababakante ang oras at lilipat siya sa **For rebooking**. Kapag may bagong petsa na, doon i-save |
-| Tayo ang hindi makakapunta | Pindutin ang **We cannot come, cancel and refund** at ibalik nang buo ang downpayment sa GCash |
-| Walang team sa isang araw | Ilagay ang petsa sa tab na **Blocked dates** (YYYY-MM-DD) |
+| Nangyari | Gagawin mo | Automatic |
+|---|---|---|
+| NEW REQUEST | Admin: ilagay ang presyo at gawin ang quotation | Row sa Sheet, email sa iyo, resibo sa customer na Email ang pinili |
+| SCHEDULE PICKED | Tanungin ang technician, ilagay ang pangalan at Viber number, **Confirm booking** | Hawak na ang oras. Pagka-confirm: Google Calendar at confirmation |
+| Confirmed na | **Copy and open Viber** sa Job Order, i-paste, i-send. Hintayin ang OK ng technician | Naitatala kung kailan ipinadala |
+| 5 PM bago ang service | I-send ang mga paalala. Walang YES, walang biyahe | Email sa iyo ng mga job bukas. Automatic ang paalala sa Email |
+| Tapos ang trabaho | Tingnan ang pera sa GCash o Maya, saka paalisin ang team | Email sa iyo kapag may screenshot ang customer |
+| Bayad na | I-tick ang **JOB DONE** sa Sheet, o **Paid and job done** sa Admin | Pasasalamat na may review links |
+| Walang tao | Pagkatapos ng 30 minutes: **No one home after 30 minutes** | Bakante ulit ang oras, may susunod na petsa |
+| Nagpalipat | **Change schedule or technician**, tapos ipadala ulit ang Job Order | Bagong confirmation, ayos ang calendar |
+| Nag-cancel | **Cancel**, at sabihan ang customer at technician | Bakante ulit ang oras |
+| May dagdag na sira | Bagong request at bagong quotation | |
+| Walang team sa isang araw | Petsa sa tab na **Blocked dates** (YYYY-MM-DD) | Sarado sa calendar |
 
-Huwag baguhin ang ayos ng columns sa tab na **Requests**.
+Ang ibig sabihin ng automatic: **Email lang** ang kusang umaalis. Sa Viber, SMS at Messenger, nakahanda na ang message at ikaw ang pipindot ng send. Ganoon din kapag sa Sheet nag-tick: buksan ang Admin para maipadala ang pasasalamat.
+
+Huwag baguhin ang ayos ng columns o ang status sa tab na **Requests**. Ang JOB DONE lang ang puwedeng galawin doon.
+
+## Facebook Page: mga reply
+Palitan ang SITE ng totoong link.
+
+**Instant reply** (Meta Business Suite > Inbox > Automations)
+> Hi! Salamat sa imong message. Para sa aircon cleaning or repair, send your request here (2 minutes): SITE
+> We send the price first. No downpayment. Pay after the service by GCash or Maya.
+
+**Saved reply: tagpila**
+> It depends on the type, size and number of units. Send the type or a picture here, and we will send your exact price: SITE
+
+**Saved reply: bayad**
+> Walay downpayment. After the service, check the work first, then pay by GCash or Maya before the team leaves. No cash.
 
 ## Messenger, Viber, SMS: paano naging libre
 Galing sa sarili mong phone at Page ang message, hindi sa paid API. Buksan ang Admin **sa phone** na may Viber at may unli-text promo.
 - **Viber:** nakokopya ang message, bubukas ang chat, i-paste at i-send. Kung walang Viber ang number, tawagan o i-text.
 - **SMS:** bubukas ang text app na may laman nang message. Walang link dahil bina-block ito ng telcos. Bubuksan ng customer ang quotation sa **Check my quotation** gamit ang request number at mobile number.
-- **Messenger:** kailangang mauna ang customer na mag-message. Mag-reply sa loob ng 24 oras.
+- **Messenger:** kailangang mauna ang customer na mag-message. Mag-reply sa loob ng 24 oras mula sa huli niyang message. Kaya humihingi ng YES ang paalala: bukas ulit ang chat para sa pasasalamat.
 
 ## Limits
 - Mga 100 email recipients bawat araw sa libreng Gmail. Bawat booking ay mga 5 email.
 - Isang booking = isang slot. Kung maraming aircon, i-block o ilipat ang kasunod na oras.
-- Hindi awtomatikong naie-email ang customer kapag nag-cancel. Manual din ang refund.
+- Hindi awtomatikong naie-email ang customer o technician kapag nag-cancel.
+- Bubukas ng Viber ang chat pero hindi nito kayang i-paste o i-send ang message para sa iyo.
 
 ## Para sa developer
 `node --test test/backend.test.js` at `node test/build-preview.js <folder>`
