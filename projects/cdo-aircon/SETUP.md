@@ -29,7 +29,9 @@ Gumawa ng sariling request gamit ang ibang email. Tapusin ang buong flow: quotat
 | Nagpalipat ng schedule | Sa **Scheduled**, buksan ang **Change schedule or technician**, i-save, at i-send ang bagong message. Isang beses lang ayon sa website |
 | May dagdag na sira | Magpagawa ng bagong request at mag-send ng bagong quotation. Huwag simulan hangga't hindi pumapayag ang customer |
 | Tapos na ang service | Tingnan kung pumasok ang balance sa GCash, saka pindutin ang **Balance received, mark as done** |
-| Tayo ang hindi makakapunta | Pindutin ang **Cancel** at ibalik nang buo ang downpayment sa GCash |
+| Walang tao sa bahay | Hihintayin ng team nang 30 minutes, tapos tatawag sa iyo. Pindutin ang **No one home after 30 minutes, deduct 30%**. Kukuwentahin ng system ang bawas at bagong balance, at ilalagay ang susunod na bakanteng oras |
+| Nag-cancel ang customer | Pindutin ang **Customer cancelled, keep for rebooking**. Walang refund. Mababakante ang oras at lilipat siya sa **For rebooking**. Kapag may bagong petsa na, doon i-save |
+| Tayo ang hindi makakapunta | Pindutin ang **We cannot come, cancel and refund** at ibalik nang buo ang downpayment sa GCash |
 | Walang team sa isang araw | Ilagay ang petsa sa tab na **Blocked dates** (YYYY-MM-DD) |
 
 Huwag baguhin ang ayos ng columns sa tab na **Requests**.

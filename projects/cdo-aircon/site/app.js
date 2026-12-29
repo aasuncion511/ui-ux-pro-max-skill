@@ -149,7 +149,8 @@
     scrollTo({ top: 0, behavior: 'instant' });
   }
   const lines = rows => `<dl class="lines">${rows.filter(r => r[1]).map(([a, b, c]) => `<div class="${c || ''}"><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>`;
-  const quoteLines = q => lines([...q.items.map(i => [i.label, peso(i.amount), 'amt']), ['Total', peso(q.total), 'amt total'], ...(q.status === 'For verification' && q.payNow < q.total ? [['Balance after the service', peso(q.total - q.payNow), 'amt']] : [])]);
+  const quoteLines = q => lines([...q.items.map(i => [i.label, peso(i.amount), 'amt']), ['Total', peso(q.total), 'amt total'], ...(q.status === 'For verification' && q.payNow < q.total ? [['Balance after the service', peso(q.total - q.payNow), 'amt']] : []), ...(Number(q.fee) ? [['Downpayment', peso(q.payNow), 'amt'], ['Deducted, walay tawo sa balay', '− ' + peso(q.fee), 'amt'], ['Left for rebooking', peso(q.payNow - q.fee), 'amt']] : [])]);
+  const bal = q => q.total - q.payNow + Number(q.fee || 0);
 
   async function quotePage(id, token) {
     show('<p role="status">Opening your quotation…</p>');
@@ -159,9 +160,10 @@
     const simple = { 'New': ['We are preparing your quotation', 'I-message ka namo when it is ready.'],
       'For verification': ['We got your proof of payment', 'We are checking the payment and the team’s availability. Hulata lang ang among confirmation. Your schedule is final once you receive it.'],
       'Confirmed': ['Confirmed na imong schedule', 'Moabot ang team on the date and time below.'],
+      'Rebooking': ['Ready for rebooking', 'Your schedule is cancelled. No refund, but you can use your payment to rebook. Message us your new date and time.'],
       'Done': ['Your service is done', 'Salamat kaayo! If you notice anything after the service, just message us.'],
       'Cancelled': ['This request is cancelled', 'If you still need the service, please send a new request.'] }[q.status];
-    if (simple) return show(`<h1>${simple[0]}</h1><p>${simple[1]}</p>${info}${q.items.length ? quoteLines(q) : ''}${q.status === 'Confirmed' && q.payNow < q.total ? `<h2>After the service</h2><div class="pay"><span>Balance</span><strong>${peso(q.total - q.payNow)}</strong>${accts(q)}</div><p class="note">Please pay the balance here, not cash to the team.</p>` : ''}${q.status === 'Confirmed' && !q.moved ? '<p class="fine">You can move your schedule once, basta tell us before the day of service.</p>' : ''}`);
+    if (simple) return show(`<h1>${simple[0]}</h1><p>${simple[1]}</p>${info}${q.items.length ? quoteLines(q) : ''}${q.status === 'Confirmed' && q.payNow < q.total ? `<h2>After the service</h2><div class="pay"><span>Balance</span><strong>${peso(bal(q))}</strong>${accts(q)}</div><p class="note">Please pay the balance here, not cash to the team.</p>` : ''}${q.status === 'Confirmed' && !q.moved ? '<p class="fine">You can move your schedule once, basta tell us before the day of service. If you cancel, no refund, rebooking lang.</p>' : ''}${q.status === 'Confirmed' ? `<p class="note">Please be home at your schedule. The team waits up to ${q.wait} minutes. After that, ${q.noShow}% of your downpayment is deducted and we rebook you.</p>` : ''}`);
     if (q.expired) return show(`<h1>This quotation has expired</h1><p>It was valid until ${day(q.validUntil, LONG)}. Please send a new request to get the updated price.</p><a class="btn" href="#request">Send a new request</a>`);
 
     let proof = '', date = '', time = '';
@@ -171,7 +173,7 @@
       <section><h2>Payment</h2><p>Kung okay ka sa price, please send your payment here.</p>
         <div class="pay"><span>${q.payNow < q.total ? Math.round(q.payNow / q.total * 100) + '% downpayment' : 'Amount to pay'}</span><strong>${peso(q.payNow)}</strong>${q.payNow < q.total ? `<span>Balance after the service: ${peso(q.total - q.payNow)}</span>` : ''}
         ${accts(q)}</div>
-        <ul class="rules">${q.payNow < q.total ? '<li>Pay the balance to the same account after the service, not cash to the team.</li>' : ''}<li>Pwede ilipat ang schedule once, basta tell us before the day of service.</li><li>If we cannot come, we return your full payment.</li></ul>
+        <ul class="rules">${q.payNow < q.total ? '<li>Pay the balance to the same account after the service, not cash to the team.</li>' : ''}<li>Pwede ilipat ang schedule once, basta tell us before the day of service.</li><li><b>If you cancel, no refund. Rebooking lang.</b></li><li>Please be home at your schedule. The team waits up to ${q.wait} minutes. After that, ${q.noShow}% of your downpayment (${peso(Math.round(q.payNow * q.noShow / 100))}) is deducted and we rebook you on the next available date and time.</li><li>If we cannot come, we return your full payment.</li></ul>
         <div class="photos"><div id="pthumb"></div><label class="drop"><input type="file" id="proof" accept="image/*"><span id="plabel">Upload your proof of payment (screenshot or picture)</span></label></div>
         <label class="field">Reference number <small>Optional. Naa sa GCash or bank receipt</small><input id="payref" maxlength="60" autocomplete="off"></label></section>
       <section><h2>Pick your schedule</h2><p>${late ? 'Puno na the next 2 working days. This is the earliest available.' : 'These are the open days within 2 working days after your payment.'}</p>
@@ -229,7 +231,7 @@
   // ---------- admin ----------
   const KEY = 'aircon-admin'; let key = ''; try { key = localStorage.getItem(KEY) || ''; } catch {}
   let tab = '';
-  const TABS = [['New', 'New'], ['Quoted', 'Waiting for payment'], ['For verification', 'Check payment'], ['Confirmed', 'Scheduled'], ['Done', 'Done'], ['Cancelled', 'Cancelled']];
+  const TABS = [['New', 'New'], ['Quoted', 'Waiting for payment'], ['For verification', 'Check payment'], ['Confirmed', 'Scheduled'], ['Rebooking', 'For rebooking'], ['Done', 'Done'], ['Cancelled', 'Cancelled']];
   function login(msg) {
     show(`<h1>Admin</h1><form id="login" style="padding:0;gap:16px"><label class="field">Passcode <input id="passcode" type="password" autocomplete="current-password"></label><p class="err" role="alert">${esc(msg || '')}</p><button class="btn">Log in</button></form>`);
     $('login').onsubmit = e => { e.preventDefault(); key = $('passcode').value.trim(); admin(); };
@@ -264,8 +266,9 @@
         <button type="button" class="link" data-act="additem">Add another item</button>
         <label class="field">Note to customer <small>Optional</small><textarea class="qn" rows="2" maxlength="600">${esc(r.quoteNote)}</textarea></label>`;
       else if (r.items.length) h += quoteLines(r);
-      if (r.status === 'Confirmed') h += `<div class="pay"><span>Balance after the service, to your GCash</span><strong>${peso(r.total - r.payNow)}</strong></div>
+      if (r.status === 'Confirmed') h += `<div class="pay"><span>Balance after the service, to your GCash</span><strong>${peso(bal(r))}</strong></div>
         <details class="move"><summary>Change schedule or technician</summary>${r.moves ? `<p class="note">Already moved ${esc(r.moves)} time(s). The website allows the customer to move it once.</p>` : ''}${when(r)}<button type="button" class="btn ghost" data-act="confirm">Save new schedule</button></details>`;
+      if (r.status === 'Rebooking') h += `<p class="note">${peso(r.payNow - (r.fee || 0))} already paid. No refund, but the customer can use it to rebook. The next available schedule is filled in below.</p>${when({ ...r, ...d.next })}`;
       if (r.status === 'For verification') h += `<div class="pay"><span>Should be in your account</span><strong>${peso(r.payNow)}</strong><span>Reference: ${esc(r.payRef || 'none given')}</span></div>
         <div class="shots">${file(r.proof, 'proof of payment')}</div>
         <p class="note">Open your GCash or bank app and make sure the money is there. A screenshot is easy to edit.</p>
@@ -273,8 +276,9 @@
       h += '<p class="err" role="alert"></p><div class="acts">';
       if (r.status === 'New' || r.status === 'Quoted') h += `<button type="button" class="btn" data-act="quote">${r.channel === 'Email' ? 'Email the quotation' : 'Create ' + esc(r.channel) + ' message'}</button>`;
       if (r.status === 'For verification') h += `<button type="button" class="btn" data-act="confirm">Confirm booking</button><button type="button" class="btn bad" data-act="reject" data-sure>Problem with payment</button>`;
-      if (r.status === 'Confirmed') h += `<button type="button" class="btn" data-act="done">${r.payNow < r.total ? 'Balance received, mark as done' : 'Mark as done'}</button><button type="button" class="btn ghost" data-act="copyjob">Copy job details</button>`;
-      if (r.status !== 'Done' && r.status !== 'Cancelled') h += `<button type="button" class="btn bad" data-act="cancel" data-sure>Cancel</button>`;
+      if (r.status === 'Rebooking') h += '<button type="button" class="btn" data-act="confirm">Save new schedule</button>';
+      if (r.status === 'Confirmed') h += `<button type="button" class="btn" data-act="done">${r.payNow < r.total ? 'Balance received, mark as done' : 'Mark as done'}</button><button type="button" class="btn ghost" data-act="copyjob">Copy job details</button><button type="button" class="btn bad" data-act="hold" data-sure>Customer cancelled, keep for rebooking</button><button type="button" class="btn bad" data-act="noshow" data-sure>No one home after ${d.wait} minutes, deduct ${d.noShow}%</button>`;
+      if (r.status !== 'Done' && r.status !== 'Cancelled') h += `<button type="button" class="btn bad" data-act="cancel" data-sure>${r.status === 'Confirmed' ? 'We cannot come, cancel and refund' : 'Cancel'}</button>`;
       return h + '</div>';
     };
     const when = r => `<div class="two"><label class="field">Date <input type="date" class="cd" value="${r.date}"></label><label class="field">Time <select class="ct">${d.slots.map(s => `<option ${s === r.time ? 'selected' : ''}>${s}</option>`).join('')}</select></label></div>
@@ -286,16 +290,16 @@
       const act = b.dataset.act; if (!act) return;
       const box = b.closest('.req'), r = d.rows.find(x => x.id === box.dataset.id), q = s => box.querySelector(s), err = q('.err');
       if (act === 'additem') { q('.items').insertAdjacentHTML('beforeend', itemRow('', '')); q('.items').lastElementChild.firstElementChild.focus(); return; }
-      if (act === 'copyjob') return copy(b, `JOB ${r.id}\n${day(r.date, LONG)}, ${r.time}\n${r.service}: ${r.units}\n${r.notes}\n${r.name}, ${r.phone}\n${r.address}\nBalance: ${peso(r.total - r.payNow)} (customer pays by GCash to the office. Please do not collect cash. If may dagdag nga sira, call us first for a new quotation.)`);
+      if (act === 'copyjob') return copy(b, `JOB ${r.id}\n${day(r.date, LONG)}, ${r.time}\n${r.service}: ${r.units}\n${r.notes}\n${r.name}, ${r.phone}\n${r.address}\nBalance: ${peso(bal(r))} (customer pays by GCash to the office. Please do not collect cash. If may dagdag nga sira, call us first for a new quotation.)\nIf walay tawo sa balay: wait ${d.wait} minutes, then call us before you leave.`);
       if ('sure' in b.dataset && !b.dataset.armed) { b.dataset.armed = 1; b.textContent = 'Sure? Tap again'; return; }
-      const p = { action: 'admin.' + act, key, id: r.id };
+      const p = { action: 'admin.' + (act === 'noshow' ? 'hold' : act), noShow: act === 'noshow', key, id: r.id };
       if (act === 'quote') { p.note = q('.qn').value; p.items = [...box.querySelectorAll('.item')].map(x => ({ label: x.querySelector('.il').value, amount: parseFloat(x.querySelector('.ia').value.replace(/[₱,\s]/g, '')) })).filter(i => i.label.trim() || i.amount);
         if (!p.items.length || p.items.some(i => !i.label.trim() || !isFinite(i.amount))) { err.textContent = 'Every item needs a name and a price.'; return; } }
       if (act === 'confirm') { p.date = q('.cd').value; p.time = q('.ct').value; p.technician = q('.tech').value; }
       try {
         const res = await busy(b, 'Please wait…', () => api(p));
-        const manual = r.channel !== 'Email' && { quote: 'Quoted', confirm: 'Confirmed', reject: 'Quoted' }[act];
-        await admin(res.warning || (manual ? 'Saved. Now send the message to ' + r.name + ' below.' : '') || { quote: 'Quotation sent to ' + r.name + '.', confirm: 'Confirmed. It is in Google Calendar and the customer was emailed.', reject: 'The customer was emailed to upload the payment again.', done: 'Marked as done.', cancel: 'Cancelled. Please tell the customer yourself.', sent: 'Marked as sent.' }[act], manual);
+        const manual = r.channel !== 'Email' && { quote: 'Quoted', confirm: 'Confirmed', reject: 'Quoted', hold: 'Rebooking', noshow: 'Rebooking' }[act];
+        await admin(res.warning || (manual ? 'Saved. Now send the message to ' + r.name + ' below.' : '') || { quote: 'Quotation sent to ' + r.name + '.', confirm: 'Confirmed. It is in Google Calendar and the customer was emailed.', reject: 'The customer was emailed to upload the payment again.', done: 'Marked as done.', noshow: 'Deduction saved. The customer was emailed. Set the new schedule below.', hold: 'Kept for rebooking. The customer was emailed.', cancel: r.status === 'Confirmed' ? 'Cancelled. Please tell the customer and return the payment by GCash.' : 'Cancelled. Please tell the customer yourself.', sent: 'Marked as sent.' }[act], manual);
       } catch (x) { err.textContent = x.message; }
     };
   }

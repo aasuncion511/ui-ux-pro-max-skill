@@ -2,9 +2,15 @@
   const bar = document.createElement('div'), css = document.createElement('style');
   css.textContent = '.demo{background:#0d2c3a;color:#fff;font-size:.95rem;padding:8px 16px;display:flex;flex-wrap:wrap;gap:2px 18px;align-items:center;justify-content:center}.demo a{color:#fff;font-weight:700;padding:8px 0}.mail{border-top:2px solid var(--cool)}.mail p{max-width:none}.mail table p{margin:0}';
   document.head.append(css); bar.className = 'demo'; document.body.prepend(bar);
-  const g = makeGas(DEMO_SRC, { settings: { SITE_URL: '', PAY_METHODS: window.DEMO_PAY || [{ name: 'GCash (sample)', number: '0900 000 0000', holder: 'Sample Account Name' }] }, onMail: draw });
+  let skew = 0; // sa preview lang: tumatalon ang oras para masubukan ang 'No one home'
+  const g = makeGas(DEMO_SRC, { now: () => Date.now() + skew, settings: { SITE_URL: '', PAY_METHODS: window.DEMO_PAY || [{ name: 'GCash (sample)', number: '0900 000 0000', holder: 'Sample Account Name' }] }, onMail: draw });
   let sent = 0;
-  window.DEMO = { key: g.store.props.ADMIN_KEY, call: b => new Promise(r => setTimeout(() => r(g.call(b)), 350)), file: u => g.store.files[u] || '' };
+  window.DEMO = { key: g.store.props.ADMIN_KEY, call: b => new Promise(r => setTimeout(() => { if (b.noShow) jump(b); r(g.call(b)); }, 350)), file: u => g.store.files[u] || '' };
+  function jump(b) {
+    const x = g.call({ action: 'admin.list', key: b.key }), row = x.ok && x.data.rows.find(r => r.id === b.id); if (!row || !row.date) return;
+    const m = /(\d+):(\d+) (AM|PM)/.exec(row.time), h = m[1] % 12 + (m[3] === 'PM' ? 12 : 0);
+    skew = Math.max(skew, Date.parse(row.date + 'T' + String(h).padStart(2, '0') + ':' + m[2] + ':00+08:00') + 31 * 6e4 - Date.now());
+  }
   function draw() { bar.innerHTML = '<span>Preview</span><a href="#home">Website</a><a href="#admin">Admin</a><a href="#inbox">Emails (' + (sent = g ? g.store.mails.length : 0) + ')</a>'; }
   draw();
   addEventListener('hashchange', () => setTimeout(inbox)); addEventListener('load', inbox); // pagkatapos ng route() ng app.js

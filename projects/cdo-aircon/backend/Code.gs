@@ -13,6 +13,8 @@ var SETTINGS = {
     { name: 'GCash', number: '09XX XXX XXXX', holder: 'PANGALAN NG ACCOUNT' }
   ],
   PAY_PERCENT: 50,                           // 100 = buong bayad; 50 = 50% muna, balance pagkatapos ng service
+  WAIT_MINUTES: 30,                          // gaano katagal maghihintay ang team kung walang tao
+  NOSHOW_PERCENT: 30,                        // bawas sa downpayment kapag lumampas doon. Kapag binago, baguhin din ang Questions sa index.html
   QUOTE_VALID_DAYS: 7,
   SLOTS: ['8:00 AM', '10:30 AM', '1:00 PM', '3:30 PM'],
   SLOT_MINUTES: 120,
@@ -26,9 +28,9 @@ var SETTINGS = {
 var TZ = 'Asia/Manila';
 var COLS = ['id', 'created', 'status', 'name', 'phone', 'email', 'address', 'service', 'units', 'notes',
   'photos', 'items', 'total', 'payNow', 'quoteNote', 'quotedOn', 'validUntil', 'payRef', 'proof', 'paidOn',
-  'date', 'time', 'technician', 'eventId', 'token', 'channel', 'message', 'moves'];
+  'date', 'time', 'technician', 'eventId', 'token', 'channel', 'message', 'moves', 'fee'];
 var CHANNELS = ['Messenger', 'Viber', 'SMS', 'Email']; // Email lang ang automatic. Ang iba ay ipapadala mo mula sa phone mo: libre.
-var ST = { NEW: 'New', QUOTED: 'Quoted', VERIFY: 'For verification', CONFIRMED: 'Confirmed', DONE: 'Done', CANCELLED: 'Cancelled' };
+var ST = { NEW: 'New', QUOTED: 'Quoted', VERIFY: 'For verification', CONFIRMED: 'Confirmed', REBOOK: 'Rebooking', DONE: 'Done', CANCELLED: 'Cancelled' };
 
 /** Patakbuhin nang ISANG beses. Gagawa ng tabs, folder at admin passcode. */
 function setup() {
@@ -118,7 +120,7 @@ var ACTIONS = {
     var v = {
       id: r.id, status: r.status, name: r.name, address: r.address, service: r.service, units: r.units,
       items: items_(r), total: Number(r.total), payNow: Number(r.payNow), note: r.quoteNote, validUntil: r.validUntil,
-      date: r.date, time: r.time, moved: !!r.moves
+      date: r.date, time: r.time, moved: !!r.moves, fee: Number(r.fee || 0), wait: SETTINGS.WAIT_MINUTES, noShow: SETTINGS.NOSHOW_PERCENT
     };
     if (r.status === ST.QUOTED) {
       v.expired = r.validUntil < now_('yyyy-MM-dd');
@@ -156,7 +158,7 @@ var ACTIONS = {
   // ---------- ADMIN ----------
   'admin.list': function () {
     return {
-      percent: SETTINGS.PAY_PERCENT, slots: SETTINGS.SLOTS,
+      percent: SETTINGS.PAY_PERCENT, slots: SETTINGS.SLOTS, wait: SETTINGS.WAIT_MINUTES, noShow: SETTINGS.NOSHOW_PERCENT, next: next_(),
       rows: rows_().slice(-300).reverse().map(function (r) {
         var o = {}; COLS.forEach(function (c) { if (c !== 'token' && c !== 'eventId') o[c] = r[c]; });
         o.items = items_(r); return o;
@@ -185,6 +187,8 @@ var ACTIONS = {
     var bal = balance_(r);
     if (bal > 0) lines.push(['Downpayment to book (' + SETTINGS.PAY_PERCENT + '%)', peso_(r.payNow)], ['Balance after the service', peso_(bal)]);
     if (r.quoteNote) lines.push(r.quoteNote);
+    lines.push('If you cancel, no refund, rebooking lang.');
+    lines.push(waitRule_());
     lines.push('Kung okay ka sa price, open the link below to pay, upload your proof of payment, and pick your schedule.',
       'This quotation is valid until ' + niceDate_(r.validUntil) + '.');
     if (r.channel === 'Email') mail_(r.email, 'Your quotation: ' + peso_(total) + ' (' + r.id + ')', lines, 'Pay and pick a schedule', link_(r));
@@ -195,7 +199,7 @@ var ACTIONS = {
   },
 
   'admin.confirm': function (b) {
-    var r = byId_(b.id), again = r.status === ST.CONFIRMED; // again = inilipat ang confirmed na booking
+    var r = byId_(b.id), again = r.status === ST.CONFIRMED || r.status === ST.REBOOK; // again = inilipat o ni-rebook
     if (r.status !== ST.VERIFY && !again) fail_('This is not waiting for payment checking.');
     if (!/^\d{4}-\d\d-\d\d$/.test(b.date) || SETTINGS.SLOTS.indexOf(b.time) < 0) fail_('Please check the date and time.');
     if (taken_(b.date, b.time, r.id) >= SETTINGS.TEAMS) fail_('There is already a booking at that time.');
@@ -224,7 +228,8 @@ var ACTIONS = {
       lines.push(['Balance after the service', peso_(balance)]);
       lines.push('Please pay the balance by ' + SETTINGS.PAY_METHODS.map(function (m) { return m.name + ' ' + m.number + ' (' + m.holder + ')'; }).join(' or ') + ', not cash to the team.');
     }
-    if (!r.moves) lines.push('Need to move the schedule? You can move it once, basta tell us before the day of service.');
+    if (!r.moves) lines.push('Need to move the schedule? You can move it once, basta tell us before the day of service. If you cancel, no refund, rebooking lang.');
+    lines.push(waitRule_());
     lines.push('Before the team arrives: palihug move things away from under the aircon, and make sure there is water and an outlet nearby.');
     return { warning: tell_(r, (again ? 'New schedule: ' : 'Confirmed: ') + when_(r) + ' (' + r.id + ')', lines, '', (again ? 'New schedule, ' : 'Confirmed na, ') + r.id + '. ' + when_(r) + '. Technician: ' + r.technician.slice(0, 25) + (balance > 0 ? '. Balance after service: ' + peso_(balance) + ' by GCash' + '. Salamat!' : '. Palihug clear the area under the aircon. Salamat!')) ? '' : 'Confirmed, but the email was not sent. Please call the customer.' };
   },
@@ -248,6 +253,31 @@ var ACTIONS = {
     var r = byId_(b.id);
     if (r.status !== ST.CONFIRMED) fail_('Only confirmed bookings can be marked as done.');
     r.status = ST.DONE; write_(r); return { ok: true };
+  },
+
+  /** Nag-cancel ang customer (walang bawas) o walang tao pagkatapos ng WAIT_MINUTES (noShow: may bawas): walang refund, nakatabi ang bayad para sa rebooking, bakante ulit ang oras. */
+  'admin.hold': function (b) {
+    var r = byId_(b.id);
+    if (r.status !== ST.CONFIRMED) fail_('Only confirmed bookings can be kept for rebooking.');
+    var cut = 0;
+    if (b.noShow) {
+      if (Utilities.parseDate(r.date + ' ' + r.time, TZ, 'yyyy-MM-dd h:mm a').getTime() + SETTINGS.WAIT_MINUTES * 60000 > new Date().getTime())
+        fail_('The ' + SETTINGS.WAIT_MINUTES + ' minutes of waiting are not over yet.');
+      cut = Math.min(Math.round(Number(r.payNow) * SETTINGS.NOSHOW_PERCENT / 100), Number(r.payNow) - Number(r.fee || 0));
+      r.fee = String(Number(r.fee || 0) + cut);
+    }
+    if (r.eventId) { var ev = CalendarApp.getDefaultCalendar().getEventById(r.eventId); if (ev) ev.deleteEvent(); }
+    r.status = ST.REBOOK; r.eventId = ''; r.date = ''; r.time = ''; write_(r);
+    var left = peso_(Number(r.payNow) - Number(r.fee || 0));
+    if (b.noShow) return { warning: tell_(r, 'For rebooking (' + r.id + ')', [
+      'Hi ' + r.name + ',', 'Our team waited ' + SETTINGS.WAIT_MINUTES + ' minutes, pero walay tawo sa balay.',
+      ['Deducted from your downpayment (' + SETTINGS.NOSHOW_PERCENT + '%)', peso_(cut)], ['Left for your rebooking', left], ['New balance after the service', peso_(balance_(r))],
+      'We will rebook you on the next available date and time. Please message us para ma-confirm.'
+    ], '', 'We waited ' + SETTINGS.WAIT_MINUTES + ' mins, ' + r.id + ', no one home. ' + peso_(cut) + ' deducted, ' + left + ' left for rebooking. Text us for the next open date.') ? '' : 'Saved, but the email was not sent. Please call the customer.' };
+    return { warning: tell_(r, 'For rebooking (' + r.id + ')', [
+      'Hi ' + r.name + ',', 'Your schedule is cancelled. Your payment of ' + left + ' is not refundable, but you can use it to rebook.',
+      'Please message us your new date and time.'
+    ], '', 'Schedule cancelled, ' + r.id + '. No refund, but you can use your ' + left + ' to rebook. Text us your new date. Salamat!') ? '' : 'Saved, but the email was not sent. Please call the customer.' };
   },
 
   'admin.cancel': function (b) {
@@ -357,7 +387,14 @@ function message_(r, lines, btn, sms) {
   }
   return SETTINGS.BUSINESS + '\n\n' + lines.map(function (l) { return Array.isArray(l) ? l.join(': ') : l; }).join('\n') + (btn ? '\n\n' + btn + ':\n' + link_(r) : '');
 }
-function balance_(r) { return Math.round((Number(r.total) - Number(r.payNow)) * 100) / 100; }
+function balance_(r) { return Math.round((Number(r.total) - Number(r.payNow) + Number(r.fee || 0)) * 100) / 100; }
+function waitRule_() { return 'Please be home at your schedule. The team waits up to ' + SETTINGS.WAIT_MINUTES + ' minutes. After that, ' + SETTINGS.NOSHOW_PERCENT + '% of your downpayment is deducted and we rebook you on the next available date and time.'; }
+/** Unang bakanteng oras, para sa rebooking. */
+function next_() {
+  var days = schedule_().days;
+  for (var i = 0; i < days.length; i++) for (var j = 0; j < days[i].times.length; j++) if (days[i].times[j].open) return { date: days[i].date, time: days[i].times[j].time };
+  return { date: '', time: '' };
+}
 function phone_(v) { return String(v || '').replace(/\D/g, '').slice(-10); }
 function tryMail_() { try { mail_.apply(null, arguments); return true; } catch (e) { console.error(e); return false; } }
 

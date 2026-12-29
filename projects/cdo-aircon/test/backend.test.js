@@ -138,6 +138,36 @@ test('ilipat ang confirmed na booking: isang calendar event lang, bakante ulit a
   const q2 = quoted(g); ok(pay(g, q2, '2026-12-29', '1:00 PM'));
   assert.equal(c('2026-12-29', '1:00 PM', 'Jun').ok, false);
 });
+test('nag-cancel ang customer: walang refund, bakante ang oras, tapos rebook gamit ang parehong bayad', () => {
+  const g = boot('2026-12-28T10:00:00+08:00');
+  const mk = channel => { const { id } = ok(g.call({ ...REQ, email: channel === 'Email' ? REQ.email : '', channel })); ok(g.call({ action: 'admin.quote', key: g.key, id, items: [{ label: 'Split', amount: 12500 }] })); return { id, token: ok(g.call({ action: 'quote.find', id, phone: REQ.phone })).token }; };
+  const row = id => ok(g.call({ action: 'admin.list', key: g.key })).rows.find(x => x.id === id);
+  const c = (id, date, time) => g.call({ action: 'admin.confirm', key: g.key, id, date, time, technician: 'Jun' });
+  const q = mk('SMS'); assert.equal(g.call({ action: 'admin.hold', key: g.key, id: q.id }).ok, false);
+  ok(pay(g, q, '2026-12-29', '1:00 PM')); ok(c(q.id, '2026-12-29', '1:00 PM'));
+  ok(g.call({ action: 'admin.hold', key: g.key, id: q.id }));
+  assert.equal(Object.keys(g.store.events).length, 0);
+  assert.equal(row(q.id).status, 'Rebooking'); assert.equal(row(q.id).payNow, '6250');
+  assert.ok(row(q.id).message.length <= 160); assert.match(row(q.id).message, /No refund.*P6,250/);
+  const q2 = mk('Email'); ok(pay(g, q2, '2026-12-29', '1:00 PM')); // bakante na ulit
+  ok(c(q.id, '2026-12-30', '8:00 AM'));
+  assert.equal(row(q.id).status, 'Confirmed'); assert.equal(row(q.id).moves, '1'); assert.equal(Object.keys(g.store.events).length, 1);
+});
+test('walang tao pagkatapos ng 30 minutes: 30% bawas sa downpayment, tama ang bagong balance, may susunod na bakante', () => {
+  const g = boot('2026-12-28T10:00:00+08:00');
+  const { id } = ok(g.call({ ...REQ, email: '', channel: 'SMS' })); ok(g.call({ action: 'admin.quote', key: g.key, id, items: [{ label: 'Split', amount: 25000 }] }));
+  const q = { id, token: ok(g.call({ action: 'quote.find', id, phone: REQ.phone })).token };
+  ok(pay(g, q, '2026-12-29', '1:00 PM'));
+  ok(g.call({ action: 'admin.confirm', key: g.key, id, date: '2026-12-29', time: '1:00 PM', technician: 'Jun' }));
+  const no = () => g.call({ action: 'admin.hold', noShow: true, key: g.key, id });
+  g.at('2026-12-29T13:29:00+08:00'); assert.equal(no().ok, false);
+  g.at('2026-12-29T13:31:00+08:00'); ok(no());
+  const l = ok(g.call({ action: 'admin.list', key: g.key })), r = l.rows.find(x => x.id === id);
+  assert.equal(r.fee, '3750'); assert.equal(r.status, 'Rebooking'); assert.ok(r.message.length <= 160, r.message.length + ''); assert.match(r.message, /P3,750 deducted, P8,750 left/);
+  assert.equal(l.next.date, '2026-12-30');
+  ok(g.call({ action: 'admin.confirm', key: g.key, id, ...l.next, technician: 'Jun' }));
+  assert.match(ok(g.call({ action: 'admin.list', key: g.key })).rows.find(x => x.id === id).message, /P16,250/); // 25,000 - 8,750
+});
 test('cancel: natatanggal sa calendar', () => {
   const g = boot('2026-12-28T10:00:00+08:00'); const q = quoted(g); ok(pay(g, q, '2026-12-29', '1:00 PM'));
   ok(g.call({ action: 'admin.confirm', key: g.key, id: q.id, date: '2026-12-30', time: '1:00 PM', technician: 'Jun' }));
