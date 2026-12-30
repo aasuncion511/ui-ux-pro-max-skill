@@ -130,6 +130,29 @@ test('paalala isang araw bago: isang beses lang, at hindi binubura ang message n
   assert.equal(g.store.mails.filter(m => /^Reminder/.test(m.subject)).length, 1);
   const n = g.store.mails.length; g.at('2026-12-29T17:00:00+08:00'); g.remind(); assert.equal(g.store.mails.length, n); // walang job bukas
 });
+test('3 araw bago due ang cleaning: isang email sa admin bawat customer; ang button ang nagpapadala sa customer, isang beses', () => {
+  const g = boot('2026-12-28T10:00:00+08:00'), due = () => g.store.mails.filter(m => /^CLEANING DUE/.test(m.subject)), client = () => g.store.mails.filter(m => /next cleaning/.test(m.subject));
+  const done = (phone, o = {}) => { const { id } = ok(g.call({ ...REQ, phone, email: phone + '@x.com', ...o })); ok(g.call({ action: 'admin.quote', key: g.key, id, items: [{ label: 'a', amount: 900 }] }));
+    const q = ok(g.call({ action: 'quote.find', id, phone })), s = ok(g.call({ action: 'quote.get', ...q })).schedule.days.flatMap(d => d.times.filter(t => t.open).map(t => [d.date, t.time]))[0];
+    ok(pay(g, q, ...s)); ok(yes(g, id, ...s)); ok(g.call({ action: 'admin.done', key: g.key, id })); return q; };
+  const a = done('09170000001'), s = done('09170000002', { channel: 'SMS', email: '' }), v = done('09170000003', { channel: 'Viber', email: '' }), st = done('09170000004'); done('09170000005', { service: 'Repair' }); done('09170000006');
+  g.store.sheets.Requests.find(r => r[0] === st.id)[28] = 'STOP';
+  const send = q => g.call({ action: 'remind.send', ...q }); assert.equal(send(a).ok, false);
+  g.at('2027-04-24T17:00:00+08:00'); g.remind(); assert.equal(due().length, 0);
+  ok(g.call({ ...REQ, phone: '09170000006' }));
+  g.at('2027-04-25T17:00:00+08:00'); g.remind(); assert.equal(due().length, 3); assert.equal(client().length, 0);
+  const m = due()[0]; assert.match(m.subject, /Apr 28, 2027: Ana/); assert.match(m.body, /Send email to client: .*#remind-AC\d+-[0-9a-f]+$/); assert.equal((m.htmlBody.match(/<a /g) || []).length, 1);
+  assert.equal(send({ id: a.id, token: 'abc' }).ok, false); assert.equal(send(s).ok, false);
+  ok(send(a)); assert.equal(client().length, 1); assert.equal(client()[0].to, '09170000001@x.com'); assert.match(client()[0].body, /almost 4 months[\s\S]*Book my next cleaning: .*#request/);
+  assert.equal(ok(send(a)).already, true); assert.equal(client().length, 1);
+  const t = rowOf(g, s.id).message; assert.ok(t.length <= 160, t.length + ''); assert.doesNotMatch(t, /http/); assert.match(rowOf(g, v.id).message, /#request[\s\S]*STOP/);
+  g.at('2027-04-26T17:00:00+08:00'); g.remind(); assert.equal(due().length, 3);
+});
+test('susunod na cleaning: huling araw ng buwan kung walang ganoong petsa', () => {
+  const g = boot('2026-10-30T10:00:00+08:00'); const q = quoted(g); ok(pay(g, q, '2026-10-31', '1:00 PM')); ok(yes(g, q.id, '2026-10-31', '1:00 PM')); ok(g.call({ action: 'admin.done', key: g.key, id: q.id }));
+  g.at('2027-02-24T17:00:00+08:00'); g.remind(); assert.equal(g.store.mails.filter(m => /^CLEANING/.test(m.subject)).length, 0);
+  g.at('2027-02-25T17:00:00+08:00'); g.remind(); assert.match(g.store.mails.at(-1).subject, /CLEANING DUE .*Feb 28/);
+});
 test('Job Order: natatandaan ang number ng technician; bagong schedule = kailangang ipadala ulit; number lang = walang message sa customer', () => {
   const g = boot('2026-12-28T10:00:00+08:00'); const q = quoted(g); ok(pay(g, q, '2026-12-29', '1:00 PM'));
   assert.equal(yes(g, q.id, '2026-12-29', '1:00 PM', { techPhone: '123' }).ok, false);

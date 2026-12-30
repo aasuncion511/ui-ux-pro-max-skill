@@ -32,6 +32,7 @@ Ilagay sa `REVIEW_LINKS`. Pareho ang ipinapadala sa lahat ng tapos na customer. 
 | NEW REQUEST | Admin: ilagay ang presyo at gawin ang quotation | Row sa Sheet, email sa iyo, resibo sa customer na Email ang pinili |
 | SCHEDULE PICKED | Tanungin ang technician, ilagay ang pangalan at Viber number, **Confirm booking** | Hawak na ang oras. Pagka-confirm: Google Calendar at confirmation |
 | Confirmed na | **Copy and open Viber** sa Job Order, i-paste, i-send. Hintayin ang OK ng technician | Naitatala kung kailan ipinadala |
+| 3 araw bago due ang susunod na cleaning (4 months) | Buksan ang email na **CLEANING DUE** at pindutin ang **Send email to client**. Kung walang email ang customer, mabubuksan ang Admin: nasa **Done** ang message | Isang email sa iyo bawat customer. Kung nag-reply ng STOP, ilagay ang `STOP` sa column na `reminded`. Palitan ang bilang sa `CLEAN_EVERY_MONTHS` at `CLEAN_NOTICE_DAYS` |
 | 5 PM bago ang service | I-send ang mga paalala. Walang YES, walang biyahe | Email sa iyo ng mga job bukas. Automatic ang paalala sa Email |
 | Tapos ang trabaho | Tingnan ang pera sa GCash o Maya, saka paalisin ang team | Email sa iyo kapag may screenshot ang customer |
 | Bayad na | I-tick ang **JOB DONE** sa Sheet, o **Paid and job done** sa Admin | Pasasalamat na may review links |

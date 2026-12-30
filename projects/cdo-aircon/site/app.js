@@ -332,8 +332,14 @@
   view.addEventListener('click', e => { const a = e.target.closest('[data-copynow]'); if (a) copy(a, a.dataset.copynow); });
   view.addEventListener('click', e => { const b = e.target.closest('[data-copy]'); if (b) copy(b, b.dataset.copy.replace(/\s/g, '')); });
 
+  async function remindPage(id, token) { // galing sa button sa email ng admin
+    show('<h1>Sending the reminder…</h1>');
+    try { const r = await api({ action: 'remind.send', id, token }); show(`<h1>${r.already ? 'Already sent' : 'Reminder sent'}</h1><p>${r.already ? 'You already emailed the cleaning reminder to' : 'We emailed the cleaning reminder to'} <b>${esc(r.name)}</b>.</p><a class="btn ghost" href="#admin">Open Admin</a>`); }
+    catch (x) { show(`<h1>The reminder was not sent</h1><p>${esc(x.message)}</p><a class="btn ghost" href="#admin">Open Admin</a>`); }
+  }
   function route() {
     const h = location.hash.slice(1), m = /^quote-(AC\d+)-([0-9a-f]+)$/.exec(h);
+    const rem = /^remind-(AC\d+)-([0-9a-f]+)$/.exec(h); if (rem) return remindPage(rem[1], rem[2]);
     view.onclick = view.oninput = null;
     if (m) return quotePage(m[1], m[2]);
     if (h === 'admin') { tab = ''; return admin(); }

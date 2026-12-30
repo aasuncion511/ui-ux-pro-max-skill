@@ -16,6 +16,8 @@ var SETTINGS = {
   ],
   REVIEW_LINKS: { Facebook: 'https://www.facebook.com/freshstartcleaningservicescdo/reviews', Google: '' }, // link ng Reviews ng Page at ng Google Business Profile. Blangko = hindi lalabas
   REMIND_HOUR: 17,                           // oras ng paalala, isang araw bago ang service
+  CLEAN_EVERY_MONTHS: 4,                     // ilang buwan bago due ang susunod na cleaning. 0 = walang paalala
+  CLEAN_NOTICE_DAYS: 3,                      // ilang araw bago due ka i-email
   WAIT_MINUTES: 30,                          // gaano katagal maghihintay ang team kung walang tao
   QUOTE_VALID_DAYS: 7,
   SLOTS: ['8:00 AM', '10:30 AM', '1:00 PM', '3:30 PM'],
@@ -138,6 +140,16 @@ var ACTIONS = {
   },
 
   /** Walang bayad sa pag-book. Hawak ang oras habang tinitingnan ng admin ang team. */
+  /** Button na "Send email to client" sa email ng admin: isang beses lang ipinapadala sa customer. */
+  'remind.send': function (b) {
+    var r = byToken_(b);
+    if (/^sent /.test(r.reminded)) return { name: r.name, already: true };
+    if (r.status !== ST.DONE || !r.email || !/^due /.test(r.reminded)) fail_('There is no cleaning reminder to send for this customer.');
+    if (!tryMail_(r.email, 'Time for your next cleaning?', cleaningLines_(r).concat(STOP_LINE), 'Book my next cleaning', SETTINGS.SITE_URL + '#request')) fail_('The email was not sent. Please try again later.');
+    r.reminded = 'sent ' + now_('yyyy-MM-dd'); write_(r);
+    return { name: r.name };
+  },
+
   'quote.book': function (b) {
     var r = byToken_(b);
     if (r.status !== ST.QUOTED) fail_('A schedule was already picked for this quotation.', 'stale');
@@ -301,6 +313,7 @@ var ACTIONS = {
 function remindTomorrow() {
   var lock = LockService.getScriptLock(); lock.waitLock(25000);
   try {
+    cleaningDue_();
     var day = addDays_(now_('yyyy-MM-dd'), 1), list = rows_().filter(function (r) { return r.status === ST.CONFIRMED && r.date === day; });
     if (!list.length) return;
     var out = ['Do not send the team until the customer replies YES.'], toSend = 0;
@@ -319,6 +332,40 @@ function remindTomorrow() {
     if (toSend) out.push(toSend + ' message(s) to send from your phone. Open Admin, Scheduled.');
     tryMail_(admin_(), 'TOMORROW: ' + list.length + ' job(s), ' + niceDate_(day), out, 'Open Admin', SETTINGS.SITE_URL + '#admin');
   } finally { lock.releaseLock(); }
+}
+/** CLEAN_NOTICE_DAYS bago due ang susunod na cleaning: isang email sa admin bawat customer, may isang button.
+ *  Admin ang nagpapasya kung ipapadala. Walang email kung may bago nang request, o kung may STOP sa column na "reminded". */
+function cleaningDue_() {
+  if (!SETTINGS.CLEAN_EVERY_MONTHS) return;
+  var limit = addDays_(now_('yyyy-MM-dd'), SETTINGS.CLEAN_NOTICE_DAYS), last = {}, stop = {};
+  rows_().forEach(function (r) { // mula luma hanggang bago: ang huling request ng bawat number ang tinitingnan
+    var p = phone_(r.phone);
+    if (/^stop/i.test(r.reminded)) stop[p] = true;
+    if (r.status !== ST.CANCELLED) last[p] = r;
+  });
+  Object.keys(last).forEach(function (p) {
+    var r = last[p];
+    if (stop[p] || r.status !== ST.DONE || !r.doneOn || r.service.toLowerCase().indexOf('cleaning') < 0 || /^(due|sent) /.test(r.reminded)) return;
+    var due = nextCleaning_(r);
+    if (due > limit) return;
+    var how = r.email ? 'email' : r.channel;
+    if (!tryMail_(admin_(), 'CLEANING DUE ' + niceDate_(due) + ': ' + r.name + ' (' + r.id + ')',
+      [r.name + ', ' + r.phone + '. Last cleaning: ' + niceDate_(r.doneOn.slice(0, 10)) + '.'],
+      r.email ? 'Send email to client' : 'Send ' + how + ' message to client', r.email ? SETTINGS.SITE_URL + '#remind-' + r.id + '-' + r.token : SETTINGS.SITE_URL + '#admin')) return;
+    if (!r.email) r.message = message_(r, cleaningLines_(r).concat('Book here: ' + SETTINGS.SITE_URL + '#request', STOP_LINE), '',
+      'Almost ' + SETTINGS.CLEAN_EVERY_MONTHS + ' months na since your aircon cleaning. Want to book again? Text us or visit our website. Reply STOP kung ayaw na ug reminder.');
+    r.reminded = 'due ' + due; write_(r);
+  });
+}
+var STOP_LINE = 'Ayaw na ug reminder? Just reply STOP.';
+/** Kung walang ganoong petsa (hal. Feb 30), ang huling araw ng buwan. */
+function nextCleaning_(r) {
+  var d = r.doneOn.slice(0, 10).split('-').map(Number), m = d[1] - 1 + SETTINGS.CLEAN_EVERY_MONTHS;
+  return new Date(Date.UTC(d[0], m, Math.min(d[2], new Date(Date.UTC(d[0], m + 1, 0)).getUTCDate()))).toISOString().slice(0, 10);
+}
+function cleaningLines_(r) {
+  return ['Hi ' + r.name + ',', 'Reminder lang: almost ' + SETTINGS.CLEAN_EVERY_MONTHS + ' months na since your last aircon cleaning (' + niceDate_(r.doneOn.slice(0, 10)) + ').',
+    'Kung hinay na ang hangin or naay baho, pwede ka mag-book ug balik. We send the price first, walay downpayment.'];
 }
 /** Ticked ang JOB DONE sa Sheet: pareho ng button sa Admin. Kung hindi puwede, natatanggal ang tick. */
 function jobDoneTick(e) {
