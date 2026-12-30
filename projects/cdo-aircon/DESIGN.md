@@ -8,4 +8,4 @@
 - **Language:** Bisaya for feelings and reassurance, English for price, payment and rules, Tagalog only in common words.
 
 ## Photos (`site/img/`)
-AI-generated (Figma, gpt-image-2.5-sunburst), no people, no logos. `hero` was brightened and its left wall extended. They are illustrations: keep the "Sample photos" line until every photo is a real job. To replace one, save the new photo under the same filename.
+AI-generated (Figma), no faces, no logos. `hero` shows a technician from behind (gemini-3.1-flash-image); its left wall and the top of the cap were extended by hand. The others are gpt-image-2.5-sunburst, no people. They are illustrations: keep the "Sample photos" line until every photo is a real job. To replace one, save the new photo under the same filename.
