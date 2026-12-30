@@ -249,7 +249,7 @@
     show(`<h1>Admin</h1><form id="login" style="padding:0;gap:16px"><label class="field">Passcode <input id="passcode" type="password" autocomplete="current-password"></label><p class="err" role="alert">${esc(msg || '')}</p><button class="btn">Log in</button></form>`);
     $('login').onsubmit = e => { e.preventDefault(); key = $('passcode').value.trim(); admin(); };
   }
-  async function admin(flash, goTab) {
+  async function admin(flash, goTab, focus) {
     if (window.DEMO) key = window.DEMO.key;
     if (!key) return login();
     if (view.hidden || !$('adm')) show('<p role="status">Opening…</p>', true);
@@ -258,20 +258,23 @@
     const count = s => d.rows.filter(r => r.status === s).length;
     if (!tab || flash) tab = ['To confirm', 'New', 'Quoted', 'Confirmed'].find(count) || 'New';
     if (goTab) tab = goTab;
-    if (flash || goTab) page = 'requests';
+    const NEW = !!d.blocked; // false = lumang Code.gs pa ang naka-deploy
+    if ((flash || goTab) && !(NEW && page)) page = 'requests';
     if (!page) page = 'home';
     MARGIN = d.margin || 0;
     const D = summary(d.rows), PAGES = [['home', 'Dashboard'], ['requests', 'Requests'], ['clients', 'Clients']];
     const frame = html => { show(`<div class="adm" id="adm"><div class="side" role="navigation" aria-label="Admin">${PAGES.map(([k, l]) => `<button type="button" data-page="${k}" ${k === page ? 'aria-current="page"' : ''}>${l}${k === 'home' && D.todo.length ? ` <b>${D.todo.length}<span class="sr"> to do</span></b>` : ''}</button>`).join('')}</div><div class="pane">${html}</div></div>`, true); };
-    const file = (u, label) => window.DEMO ? `<img src="${esc(window.DEMO.file(u))}" alt="${label}">` : `<a href="${esc(u)}" target="_blank" rel="noopener">Open ${label}</a>`;
+    const file = (u, label, n) => NEW ? `<button type="button" class="btn small ghost" data-pic="${n}">Show ${label}</button>` : window.DEMO ? `<img src="${esc(window.DEMO.file(u))}" alt="${label}">` : `<a href="${esc(u)}" target="_blank" rel="noopener">Open ${label}</a>`;
     const paint = () => {
-      if (page === 'home') return frame(dashboard(D));
-      if (page === 'clients') return frame(`<h1>Clients</h1><label class="field">Find a client <input id="find" type="search" placeholder="Name, mobile number or address" autocomplete="off"></label><div id="people">${people(D.clients)}</div>`);
+      const note = flash ? `<p class="note" role="status">${esc(flash)}</p>` : '', tl = `<datalist id="techs">${Object.keys(techs).map(t => `<option value="${esc(t)}">`).join('')}</datalist>`;
+      if (page === 'home') { frame(dashboard(D, card, note, NEW ? tools(d, preset) : '', focus) + tl); preset = null; return; }
+      if (page === 'clients') return frame(`<h1>Clients</h1>${note}<label class="field">Find a client <input id="find" type="search" placeholder="Name, mobile number or address" autocomplete="off"></label><div id="people">${people(D.clients, NEW)}</div>`);
       const list = d.rows.filter(r => r.status === tab);
-      frame(`<h1>Requests</h1>${flash ? `<p class="note" role="status">${esc(flash)}</p>` : ''}
+      frame(`<h1>Requests</h1>${note}
         <div class="tabs" role="group" aria-label="Request status">${TABS.map(([s, l]) => `<button type="button" data-tab="${s}" aria-pressed="${s === tab}">${l} (${count(s)})</button>`).join('')}</div>
-        <div id="list">${list.map((r, i) => `<details class="req" data-id="${r.id}" ${i && !r.message ? '' : 'open'}><summary>${esc(r.name)}${r.message ? ' (message not sent yet)' : ''} <span>${esc(r.id)}, ${esc(r.service)}${r.date ? ', ' + day(r.date, { weekday: 'short', month: 'short', day: 'numeric' }) + ' ' + esc(r.time) : ''}</span></summary><div class="body">${card(r)}</div></details>`).join('') || '<p>No requests here.</p>'}</div><datalist id="techs">${Object.keys(techs).map(t => `<option value="${esc(t)}">`).join('')}</datalist>`);
+        <div id="list">${list.map((r, i) => `<details class="req" data-id="${r.id}" ${(focus ? r.id === focus : !i || r.message) ? 'open' : ''}><summary>${esc(r.name)}${r.message ? ' (message not sent yet)' : ''} <span>${esc(r.id)}, ${esc(r.service)}${r.date ? ', ' + day(r.date, { weekday: 'short', month: 'short', day: 'numeric' }) + ' ' + esc(r.time) : ''}</span></summary><div class="body">${card(r)}</div></details>`).join('') || '<p>No requests here.</p>'}</div>${tl}`);
     };
+    let preset = null;
     const open = id => { const r = d.rows.find(x => x.id === id); page = 'requests'; tab = r.status; flash = ''; paint(); view.querySelectorAll('.req').forEach(x => { x.open = x.dataset.id === id; }); const x = view.querySelector(`.req[data-id="${id}"]`); x.scrollIntoView({ block: 'start', behavior: 'instant' }); x.querySelector('summary').focus({ preventScroll: true }); };
     const itemRow = (l, a) => `<div class="item"><input class="il" aria-label="Item" maxlength="120" value="${esc(l)}" placeholder="Item"><input class="ia" aria-label="Price" inputmode="decimal" value="${esc(a)}" placeholder="₱"></div>`;
     const techs = {}; d.rows.forEach(r => { if (r.technician && r.techPhone && !techs[r.technician]) techs[r.technician] = r.techPhone; }); // kilalang technician: kusang lalabas ang number
@@ -287,16 +290,19 @@
         h = `<div class="send"><h2>Send this by ${esc(r.channel)}</h2><textarea readonly rows="${r.channel === 'SMS' ? 4 : 9}" aria-label="Message">${esc(r.message)}</textarea>${r.channel === 'SMS' ? `<p class="fine">${r.message.length} characters, ${r.message.length > 160 ? '2 texts' : '1 text'}. No link inside, because telcos block texts with links.</p>` : r.channel === 'Messenger' ? `<p class="fine">In your Page inbox, find the chat with ${esc(r.id)}.</p>` : ''}
           <div class="acts"><a class="btn" href="${esc(go[0])}" data-copynow="${esc(r.message)}" ${r.channel === 'Messenger' ? 'target="_blank" rel="noopener"' : ''}>${go[1]}</a><button type="button" class="btn ghost" data-act="sent">Mark as sent</button></div></div>` + h;
       }
-      if (r.photos) h += `<div class="shots">${r.photos.split('\n').map((u, i) => file(u, 'picture ' + (i + 1))).join('')}</div>`;
+      if (r.photos) h += `<div class="shots">${r.photos.split('\n').map((u, i) => file(u, 'picture ' + (i + 1), i)).join('')}</div>`;
       if (r.status === 'New' || r.status === 'Quoted') h += `<div><h2>${r.status === 'New' ? 'Create quotation' : 'Edit quotation'}</h2></div>
         <div class="items">${(r.items.length ? r.items : [{ label: r.service + (r.units ? ': ' + r.units : ''), amount: '' }]).map(i => itemRow(i.label, i.amount)).join('')}</div>
         <button type="button" class="link" data-act="additem">Add another item</button>
         <label class="field">Note to customer <small>Optional</small><textarea class="qn" rows="2" maxlength="600">${esc(r.quoteNote)}</textarea></label>${MARGIN ? `<div class="mine" role="status">${split(r.total)}</div><p class="fine">The client only sees the price, not your margin.</p>` : ''}`;
       else if (r.items.length) h += quoteLines(r) + (MARGIN ? `<div class="mine"><p class="fine">Only you can see this.</p>${split(r.total)}</div>` : '');
       if (r.status === 'Confirmed') h += jobBox(r) + `<div class="pay"><span>Should be in your ${esc(d.pay)} after the job</span><strong>${peso(r.total)}</strong>${r.proof ? `<span>Reference: ${esc(r.payRef || 'none given')}, sent ${esc(r.paidOn)}</span>` : ''}</div>
-        ${r.proof ? `<div class="shots">${file(r.proof, 'proof of payment')}</div>` : ''}<p class="note">Open your ${esc(d.pay)} app and make sure the money is there before the team leaves. A screenshot is easy to edit.${d.reviews ? '' : ' No review link yet: add your Facebook or Google link in SETTINGS.'}</p>
+        ${r.proof ? `<div class="shots">${file(r.proof, 'proof of payment', 'proof')}</div>` : ''}<p class="note">Open your ${esc(d.pay)} app and make sure the money is there before the team leaves. A screenshot is easy to edit.${d.reviews ? '' : ' No review link yet: add your Facebook or Google link in SETTINGS.'}</p>
         <details class="move"><summary>Change schedule or technician</summary>${r.moves ? `<p class="note">Already moved ${esc(r.moves)} time(s). The website allows the customer to move it once.</p>` : ''}${when(r)}<button type="button" class="btn ghost" data-act="confirm">Save new schedule</button></details>`;
       if (r.status === 'Rebooking') h += `<p class="note">No one was home. Agree on a new date with the customer first. The next available schedule is filled in below.</p>${when({ ...r, ...d.next })}`;
+      if (NEW && r.status === 'Quoted') h += `<details class="move"><summary>Client already said yes? Set the schedule</summary><p class="note">Use this when they agreed by call or chat. We will prepare the confirmation message.</p>${when({ ...r, ...d.next })}<button type="button" class="btn" data-act="confirm">Confirm booking</button></details>`;
+      if (NEW) h += `<details class="move"><summary>Edit client details</summary><div class="fields" data-form>${fields(r)}<p class="err" role="alert"></p><button type="button" class="btn ghost" data-do="edit" data-id="${r.id}">Save details</button></div></details>`;
+      if (NEW && r.status === 'Confirmed') h += `<label class="field">Payment reference number <small>Optional</small><input class="ref" maxlength="60" value="${esc(r.payRef)}"></label>`;
       if (r.status === 'To confirm') h += '<p class="note">The customer picked this schedule. Ask the technician first. You can change the time here.</p>' + when(r);
       h += '<p class="err" role="alert"></p><div class="acts">';
       if (r.status === 'New' || r.status === 'Quoted') h += `<button type="button" class="btn" data-act="quote">${r.channel === 'Email' ? 'Email the quotation' : 'Create ' + esc(r.channel) + ' message'}</button>`;
@@ -304,6 +310,7 @@
       if (r.status === 'Rebooking') h += '<button type="button" class="btn" data-act="confirm">Save new schedule</button>';
       if (r.status === 'Confirmed') h += `<button type="button" class="btn" data-act="done" data-sure>Paid and job done</button><button type="button" class="btn bad" data-act="noshow" data-sure>No one home after ${d.wait} minutes</button>`;
       if (r.status !== 'Done' && r.status !== 'Cancelled') h += '<button type="button" class="btn bad" data-act="cancel" data-sure>Cancel</button>';
+      else if (NEW) h += `<button type="button" class="btn ghost" data-act="reopen" data-sure>${r.status === 'Done' ? 'Undo, not done yet' : 'Open again'}</button><button type="button" class="btn bad" data-act="delete" data-sure>Delete</button>`;
       return h + '</div>';
     };
     const when = r => `<div class="two"><label class="field">Date <input type="date" class="cd" value="${r.date}"></label><label class="field">Time <select class="ct">${d.slots.map(s => `<option ${s === r.time ? 'selected' : ''}>${s}</option>`).join('')}</select></label></div>
@@ -311,29 +318,38 @@
     paint();
     view.oninput = e => {
       const x = e.target.matches('.ia') && e.target.closest('.req').querySelector('.mine'); if (x) x.innerHTML = split([...e.target.closest('.req').querySelectorAll('.ia')].reduce((t, i) => t + (parseFloat(i.value.replace(/[₱,\s]/g, '')) || 0), 0));
-      if (e.target.id === 'find') { const q = e.target.value.trim().toLowerCase(), n = q.replace(/\D/g, '').replace(/^(63|0)/, ''); $('people').innerHTML = people(D.clients.filter(c => (c.name + ' ' + c.address).toLowerCase().includes(q) || (n.length > 2 && c.key.includes(n)))); return; } if (e.target.matches('.tech') && techs[e.target.value]) e.target.closest('.req').querySelector('.techtel').value = techs[e.target.value]; };
+      if (e.target.id === 'find') { const q = e.target.value.trim().toLowerCase(), n = q.replace(/\D/g, '').replace(/^(63|0)/, ''); $('people').innerHTML = people(D.clients.filter(c => (c.name + ' ' + c.address).toLowerCase().includes(q) || (n.length > 2 && c.key.includes(n))), NEW); return; } if (e.target.matches('.tech') && techs[e.target.value]) e.target.closest('.req').querySelector('.techtel').value = techs[e.target.value]; };
     view.onclick = async e => {
       const jo = e.target.closest('[data-jo]');
       if (jo) { const bx = jo.closest('.req'), out = bx.querySelector('.jo'); api({ action: 'admin.joborder', key, id: bx.dataset.id }).then(x => { const row = d.rows.find(r => r.id === bx.dataset.id); if (row) row.jobOrder = x.at; out.textContent = 'Marked as sent. Please paste and send it in Viber.'; }, x => { out.textContent = x.message; }); return; }
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.page) { page = b.dataset.page; flash = ''; if (page === 'home') return admin(); paint(); view.querySelector(`[data-page="${page}"]`).focus(); return; }
       if (b.dataset.open) return open(b.dataset.open);
+      if (b.dataset.again) { preset = D.clients.find(c => c.key === b.dataset.again).rows[0]; page = 'home'; flash = ''; paint(); view.querySelector('#add [name=units]').focus(); return; }
+      if (b.dataset.pic) { const bx = b.closest('.req'), n = b.dataset.pic;
+        try { const x = await busy(b, 'Opening…', () => api({ action: 'admin.picture', key, id: bx.dataset.id, n, proof: n === 'proof' })); const im = new Image(); im.src = x.src; im.alt = n === 'proof' ? 'Proof of payment' : 'Aircon picture ' + (+n + 1); im.className = 'full'; b.replaceWith(im); } catch (x) { bx.querySelector('.body > .err').textContent = x.message; } return; }
+      if (b.dataset.do) { const f = b.closest('[data-form]'), k = b.dataset.do, er = f.querySelector('.err'), p = { action: 'admin.' + k, key, ...b.dataset };
+        if ('sure' in b.dataset && !b.dataset.armed) { b.dataset.armed = 1; b.textContent = 'Sure? Tap again'; return; }
+        f.querySelectorAll('[name]').forEach(i => { p[i.name] = i.value; }); er.textContent = '';
+        try { const res = await busy(b, 'Please wait…', () => api(p));
+          await admin(res.warning || (res.manual ? 'The reminder is ready. Send it below.' : '') || { add: 'Saved as ' + res.id + '. Now add the price below.', edit: 'Details saved.', block: 'Date closed. Clients cannot book it.', unblock: 'Date is open again.', remind: 'Reminder emailed.', stop: p.on ? 'Reminders stopped for this client.' : 'Reminders are on again.' }[k], k === 'add' ? 'New' : tab, res.id || p.id); } catch (x) { er.textContent = x.message; } return; }
       if (b.dataset.more) { b.closest('section').querySelectorAll('[hidden]').forEach(x => { x.hidden = false; }); b.remove(); return; }
       if (b.dataset.tab) { page = 'requests'; tab = b.dataset.tab; flash = ''; paint(); view.querySelector(`[data-tab="${tab}"]`).focus(); return; }
       const act = b.dataset.act; if (!act) return;
-      const box = b.closest('.req'), r = d.rows.find(x => x.id === box.dataset.id), q = s => box.querySelector(s), err = q('.err');
+      const box = b.closest('.req'), r = d.rows.find(x => x.id === box.dataset.id), q = s => box.querySelector(s), err = q('.body > .err');
       if (act === 'additem') { q('.items').insertAdjacentHTML('beforeend', itemRow('', '')); q('.items').lastElementChild.firstElementChild.focus(); return; }
       if (act === 'copyjob') return copy(b, job(r));
       if ('sure' in b.dataset && !b.dataset.armed) { b.dataset.armed = 1; b.textContent = 'Sure? Tap again'; return; }
       const p = { action: 'admin.' + act, key, id: r.id };
       if (act === 'quote') { p.note = q('.qn').value; p.items = [...box.querySelectorAll('.item')].map(x => ({ label: x.querySelector('.il').value, amount: parseFloat(x.querySelector('.ia').value.replace(/[₱,\s]/g, '')) })).filter(i => i.label.trim() || i.amount);
         if (!p.items.length || p.items.some(i => !i.label.trim() || !isFinite(i.amount))) { err.textContent = 'Every item needs a name and a price.'; return; } }
+      if (act === 'done' && q('.ref')) p.payRef = q('.ref').value;
       if (act === 'confirm') { p.date = q('.cd').value; p.time = q('.ct').value; p.technician = q('.tech').value; p.techPhone = q('.techtel').value; }
       try {
         const res = await busy(b, 'Please wait…', () => api(p));
         const manual = !res.quiet && r.channel !== 'Email' && { quote: 'Quoted', confirm: 'Confirmed', noshow: 'Rebooking', done: 'Done' }[act];
-        await admin(res.warning || (res.quiet ? 'Technician’s number saved.' : '') || (manual ? 'Saved. Now send the message to ' + r.name + ' below.' : '') || { quote: 'Quotation sent to ' + r.name + '.', confirm: 'Confirmed. It is in Google Calendar and the customer was emailed.', done: d.reviews ? 'Done. The thank-you email with the review links was sent.' : 'Done. The thank-you email was sent.', noshow: 'Moved to rebooking. The customer was emailed.', cancel: 'Cancelled. Please tell the customer yourself.', sent: 'Marked as sent.' }[act], manual || res.quiet && 'Confirmed');
-      } catch (x) { err.textContent = x.message; }
+        await admin(res.warning || (res.quiet ? 'Technician’s number saved.' : '') || (manual ? 'Saved. Now send the message to ' + r.name + ' below.' : '') || { quote: 'Quotation sent to ' + r.name + '.', confirm: 'Confirmed. It is in Google Calendar and the customer was emailed.', done: d.reviews ? 'Done. The thank-you email with the review links was sent.' : 'Done. The thank-you email was sent.', noshow: 'Moved to rebooking. The customer was emailed.', cancel: 'Cancelled. Please tell the customer yourself.', sent: 'Marked as sent.', reopen: 'Open again.', delete: 'Deleted.' }[act], manual || res.quiet && 'Confirmed', r.id);
+      } catch (x) { err.textContent = x.message; err.scrollIntoView({ block: 'nearest' }); }
     };
   }
   // ---------- dashboard: lahat ay kinukuwenta mula sa admin.list, kaya walang dagdag sa backend ----------
@@ -371,32 +387,47 @@
     const clients = [...map.values()].map(c => { // parehong kondisyon ng cleaningDue_ sa Code.gs
       const own = c.rows.filter(r => r.status === 'Done' && r.doneOn), last = c.rows.find(r => r.status !== 'Cancelled');
       const stop = c.rows.some(r => /^stop/i.test(r.reminded)), due = EVERY && !stop && last && last.status === 'Done' && last.doneOn && /cleaning/i.test(last.service) ? plusMonths(last.doneOn.slice(0, 10), EVERY) : '';
-      return { ...c, jobs: own.length, paid: sum(own), margin: net(own), last: own.map(r => r.doneOn).sort().pop() || '', due, stop, reminded: last ? last.reminded : '' };
+      return { ...c, jobs: own.length, paid: sum(own), margin: net(own), last: own.map(r => r.doneOn).sort().pop() || '', due, stop, reminded: last ? last.reminded : '', lastId: last ? last.id : '', lastMsg: last ? last.message : '' };
     });
-    return { today, tom, todo, sched, steps, clients, months: first < 0 ? [] : months.slice(first), open: rows.filter(r => r.status === 'Quoted' && r.validUntil >= today).length,
+    return { rows, today, tom, todo, sched, steps, clients, months: first < 0 ? [] : months.slice(first), open: rows.filter(r => r.status === 'Quoted' && r.validUntil >= today).length,
       earned: months[5], before: months[4], collect: sum(booked), collectMine: net(booked), booked: booked.length, repeat: clients.filter(c => c.jobs > 1).length, served: clients.filter(c => c.jobs).length,
       due: clients.filter(c => c.due && c.due <= addDay(today, 30)).sort((a, b) => a.due.localeCompare(b.due)) };
   }
   const more = (list, n, row) => list.map((x, i) => row(x, i >= n)).join(''), moreBtn = (list, n) => list.length > n ? `<button type="button" class="link" data-more="1">Show ${list.length - n} more</button>` : '';
-  function dashboard(D) {
+  const CH = [...document.querySelectorAll('#form [name=channel]')].map(i => i.value), SV = [...document.querySelectorAll('#form [name=service]')].map(i => i.value);
+  const pickOne = (list, v) => list.map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('');
+  const fields = r => `<div class="two"><label class="field">Name <input name="name" maxlength="80" value="${esc(r.name)}"></label><label class="field">Mobile number <input name="phone" type="tel" inputmode="tel" maxlength="30" placeholder="09XX XXX XXXX" value="${esc(r.phone)}"></label></div>
+    <div class="two"><label class="field">Service <select name="service">${pickOne(SV, r.service)}</select></label><label class="field">Send messages by <select name="channel">${pickOne(CH, r.channel || 'Messenger')}</select></label></div>
+    <label class="field">Aircon <input name="units" maxlength="500" placeholder="2 x Split type, Inverter (1.5 HP)" value="${esc(r.units)}"></label>
+    <label class="field">Address <small>Needed before you confirm the booking</small><input name="address" maxlength="300" value="${esc(r.address)}"></label>
+    <label class="field">Email <small>Optional, unless you send by email</small><input name="email" type="email" maxlength="120" value="${esc(r.email)}"></label>
+    <label class="field">Notes <small>Optional</small><textarea name="notes" rows="2" maxlength="1000">${esc(r.notes)}</textarea></label>`;
+  const tools = (d, p) => `<div class="tools"><details id="add" ${p ? 'open' : ''}><summary>New inquiry</summary><div class="fields" data-form><p>For clients who called, chatted or asked in person. Nothing is sent yet.</p>${fields(p ? { ...p, units: '', notes: '' } : {})}<p class="err" role="alert"></p><button type="button" class="btn" data-do="add">Save and add the price</button></div></details>
+    <details><summary>Close a date</summary><div class="fields" data-form><p>Clients cannot pick this date on the website.</p><div class="two"><label class="field">Date <input name="date" type="date" min="${addDay(new Date(Date.now() + 288e5).toISOString().slice(0, 10), 0)}"></label><label class="field">Reason <small>Only you can see this</small><input name="reason" maxlength="80"></label></div><p class="err" role="alert"></p><button type="button" class="btn" data-do="block">Close this date</button></div>
+    ${d.blocked.length ? `<ul class="closed">${d.blocked.map(x => `<li data-form><span><b>${day(x.date, SHORT)}</b> ${esc(x.reason)}</span><p class="err" role="alert"></p><button type="button" class="btn small ghost" data-do="unblock" data-date="${esc(x.date)}">Open again</button></li>`).join('')}</ul>` : ''}</details></div>`;
+  function dashboard(D, card, note, tools, focus) {
+    // Dito na mismo sa dashboard nagagawa ang trabaho: bubukas ang buong request sa ilalim ng bawat linya.
+    const fr = focus && D.rows.find(r => r.id === focus), jobs = D.todo.filter(t => t.r.id !== focus);
+    if (fr) jobs.unshift(D.todo.find(t => t.r.id === focus) || { r: fr, what: { New: 'Send the price', Quoted: 'Waiting for the client', Confirmed: 'Scheduled', Done: 'Job done', Rebooking: 'Agree on a new date' }[fr.status] || fr.status, why: '' });
+    const row = (r, head, cls, on) => `<details class="req ${cls}" data-id="${r.id}" ${on ? 'open' : ''}><summary>${head}<span class="btn small go"><span>Open</span><span>Close</span></span></summary><div class="body">${card(r)}</div></details>`;
     const top = Math.max(1, ...D.months.map(m => m.total)), most = Math.max(1, D.steps[0][1]);
     const groups = [...new Set(D.sched.map(r => r.date))], dayName = x => x === D.today ? 'Today' : x === D.tom ? 'Tomorrow' : day(x, { weekday: 'long' });
-    return `<div class="hello"><h1>Dashboard</h1><p>${day(D.today, LONG)} <button type="button" class="link" data-page="home">Refresh</button></p></div>
+    return `<div class="hello"><h1>Dashboard</h1><p>${day(D.today, LONG)} <button type="button" class="link" data-page="home">Refresh</button></p></div>${note}${tools}
       <div class="board"><div>
-      <section class="now"><h2>Do now</h2>${D.todo.length ? `<ul class="todo">${more(D.todo, 5, (t, hide) => `<li ${hide ? 'hidden' : ''}><div><b>${esc(t.what)}</b><span>${esc(t.r.name)}, ${esc(t.r.id)}. ${esc(t.why)}</span></div><button type="button" class="btn small" data-open="${t.r.id}">Open<span class="sr"> ${esc(t.r.id)}, ${esc(t.what)}</span></button></li>`)}</ul>${moreBtn(D.todo, 5)}` : '<p>Nothing to do right now. New requests will show here.</p>'}</section>
-      <section class="o3"><h2>Next 7 days</h2>${groups.length ? groups.map(g => `<h3>${dayName(g)} <span>${day(g, { month: 'short', day: 'numeric' })}</span></h3><ul class="plan">${D.sched.filter(r => r.date === g).map(r => `<li><b>${esc(r.time)}</b><div><button type="button" class="link" data-open="${r.id}">${esc(r.name)}</button><span>${esc(r.service)}, ${esc(r.technician)}</span><span>${esc(r.address)}</span></div></li>`).join('')}</ul>`).join('') : '<p>No confirmed jobs yet.</p>'}</section>
+      <section class="now"><h2>Do now</h2>${jobs.length ? `<ul class="todo">${more(jobs, 5, (t, hide) => `<li ${hide ? 'hidden' : ''}>${row(t.r, `<div><b>${esc(t.what)}</b><span>${esc(t.r.name)}, ${esc(t.r.id)}. ${esc(t.why)}</span></div>`, '', t.r.id === focus)}</li>`)}</ul>${moreBtn(jobs, 5)}` : '<p>Nothing to do right now. New requests will show here.</p>'}</section>
+      <section class="o3"><h2>Next 7 days</h2>${groups.length ? groups.map(g => `<h3>${dayName(g)} <span>${day(g, { month: 'short', day: 'numeric' })}</span></h3><ul class="todo">${D.sched.filter(r => r.date === g).map(r => `<li>${row(r, `<b>${esc(r.time)}</b><div><b>${esc(r.name)}</b><span>${esc(r.service)}, ${esc(r.technician)}</span><span>${esc(r.address)}</span></div>`, 'job')}</li>`).join('')}</ul>`).join('') : '<p>No confirmed jobs yet.</p>'}</section>
       <section class="o5"><h2>From request to job</h2><p class="fine">Requests from the last 30 days.</p>${D.steps[0][1] ? `<ol class="bars">${D.steps.map(([l, n]) => `<li><span>${l}</span><b>${n}</b><i style="width:${n / most * 100}%"></i></li>`).join('')}</ol>${D.open ? `<p>${plural(D.open, 'client')} got a price but did not pick a schedule yet. <button type="button" class="link" data-tab="Quoted">See them</button></p>` : ''}` : '<p>No requests in the last 30 days.</p>'}</section>
       </div><div>
       <section class="sums"><h2 class="sr">Money and clients</h2><dl>
         <div class="main"><dt>${MARGIN ? 'Your margin this month' : 'Paid by clients this month'}</dt><dd>${peso(D.earned.total)}</dd><dd>${plural(D.earned.jobs, 'job')} done. Last month: ${peso(D.before.total)}</dd>${MARGIN ? `<dd class="parts"><span>Clients paid <b>${peso(D.earned.gross)}</b></span><span>Service provider <b>${peso(D.earned.gross - D.earned.total)}</b></span></dd>` : ''}</div>
         <div><dt>Still to collect</dt><dd>${peso(D.collect)}</dd><dd>${plural(D.booked, 'scheduled job')}${MARGIN ? '. Your margin: ' + peso(D.collectMine) : ''}</dd></div>
         <div><dt>Repeat clients</dt><dd>${D.repeat}</dd><dd>of ${plural(D.served, 'client')} served</dd></div></dl></section>
-      <section class="o4"><h2>Cleaning due</h2><p class="fine">Clients to invite back in the next 30 days.</p>${D.due.length ? `<ul class="plan due">${more(D.due, 6, (c, hide) => `<li ${hide ? 'hidden' : ''}><b>${day(c.due, { month: 'short', day: 'numeric' })}</b><div><button type="button" class="link" data-open="${c.rows.find(r => r.status === 'Done').id}">${esc(c.name)}</button><span>${/^sent/.test(c.reminded) ? 'Reminder sent' : /^due/.test(c.reminded) ? (c.email ? 'Open your CLEANING DUE email to send the reminder' : 'Message is ready to send') : 'We will email you 3 days before'}</span></div></li>`)}</ul>${moreBtn(D.due, 6)}` : `<p>No one is due yet. Clients show here ${EVERY} months after a cleaning.</p>`}</section>
+      <section class="o4"><h2>Cleaning due</h2><p class="fine">Clients to invite back in the next 30 days.</p>${D.due.length ? `<ul class="plan due">${more(D.due, 6, (c, hide) => `<li ${hide ? 'hidden' : ''}><b>${day(c.due, { month: 'short', day: 'numeric' })}</b><div><button type="button" class="link" data-open="${c.rows.find(r => r.status === 'Done').id}">${esc(c.name)}</button><span>${/^sent/.test(c.reminded) ? 'Reminder sent' : /^due/.test(c.reminded) ? (c.lastMsg ? 'Message is ready to send, see Do now' : 'Not sent yet') : 'Not sent yet'}</span>${tools && !/^sent/.test(c.reminded) && !c.lastMsg ? `<div data-form><p class="err" role="alert"></p><button type="button" class="btn small ghost" data-do="remind" data-id="${c.lastId}">Send reminder</button></div>` : ''}</div></li>`)}</ul>${moreBtn(D.due, 6)}` : `<p>No one is due yet. Clients show here ${EVERY} months after a cleaning.</p>`}</section>
       <section class="o6"><h2>${MARGIN ? 'Your margin by month' : 'Paid by clients, by month'}</h2>${D.months.length ? `<ol class="cols" style="--n:${D.months.length}">${D.months.map(m => `<li><b>${m.total ? peso(Math.round(m.total)) : '₱0'}</b><i style="height:${m.total / top * 150}px"></i><span>${day(m.m + '-01', { month: 'short' })}<small>${plural(m.jobs, 'job')}</small></span></li>`).join('')}</ol>` : '<p>Your first finished job will start this chart.</p>'}</section>
       </div>      </div>`;
   }
-  const people = list => list.map(c => `<details class="req"><summary>${esc(c.name)} <span>${c.jobs ? plural(c.jobs, 'job') + ' done, ' + peso(c.paid) : 'No finished job yet'}</span></summary><div class="body">${lines([['Phone', c.phone], ['Email', c.email], ['Address', c.address], ['Total paid', c.jobs ? peso(c.paid) : ''], ['Your margin', MARGIN && c.jobs ? peso(c.margin) : ''], ['Last service', c.last ? day(c.last.slice(0, 10), { month: 'long', day: 'numeric', year: 'numeric' }) : ''], ['Next cleaning', c.due ? day(c.due, { month: 'long', day: 'numeric', year: 'numeric' }) : ''], ['Reminders', c.stop ? 'Client asked to stop' : '']])}
-      <div class="acts"><a class="btn small" href="tel:+63${c.key}">Call</a>${c.rows.map(r => `<button type="button" class="btn small ghost" data-open="${r.id}">${esc(r.id)}, ${esc((TABS.find(t => t[0] === r.status) || [0, r.status])[1])}</button>`).join('')}</div></div></details>`).join('') || '<p>No client found.</p>';
+  const people = (list, NEW) => list.map(c => `<details class="req"><summary>${esc(c.name)} <span>${c.jobs ? plural(c.jobs, 'job') + ' done, ' + peso(c.paid) : 'No finished job yet'}</span></summary><div class="body">${lines([['Phone', c.phone], ['Email', c.email], ['Address', c.address], ['Total paid', c.jobs ? peso(c.paid) : ''], ['Your margin', MARGIN && c.jobs ? peso(c.margin) : ''], ['Last service', c.last ? day(c.last.slice(0, 10), { month: 'long', day: 'numeric', year: 'numeric' }) : ''], ['Next cleaning', c.due ? day(c.due, { month: 'long', day: 'numeric', year: 'numeric' }) : ''], ['Reminders', c.stop ? 'Client asked to stop' : '']])}
+      <div class="acts"><a class="btn small" href="tel:+63${c.key}">Call</a>${NEW ? `<button type="button" class="btn small" data-again="${c.key}">New booking</button>` : ''}${c.rows.map(r => `<button type="button" class="btn small ghost" data-open="${r.id}">${esc(r.id)}, ${esc((TABS.find(t => t[0] === r.status) || [0, r.status])[1])}</button>`).join('')}</div>${NEW && c.jobs ? `<div data-form><p class="err" role="alert"></p><button type="button" class="link" data-do="stop" data-phone="${c.key}" data-on="${c.stop ? '' : 1}">${c.stop ? 'Turn cleaning reminders on again' : 'Stop cleaning reminders'}</button></div>` : ''}</div></details>`).join('') || '<p>No client found.</p>';
   async function copy(b, text) {
     const old = b.textContent;
     try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch { b.textContent = 'Cannot copy, please select it'; }

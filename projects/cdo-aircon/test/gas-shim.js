@@ -7,7 +7,7 @@ function makeGas(source, opts) {
   const sheet = name => {
     const g = store.sheets[name];
     return {
-      getName: () => name, getMaxRows: () => 1000, setFrozenRows() {}, getLastRow: () => g.length,
+      getName: () => name, getMaxRows: () => 1000, setFrozenRows() {}, getLastRow: () => g.length, deleteRow: n => { g.splice(n - 1, 1); },
       getDataRange: () => ({ getDisplayValues: () => g.map(r => r.slice()) }),
       getRange: (row, col) => { const a = { getSheet: () => sheet(name), getRow: () => row, getColumn: () => col, insertCheckboxes: () => a, setValue: v => { (store.ticks[name] = store.ticks[name] || {})[row] = v; return a; }, setNumberFormat: () => a, setFontWeight: () => a, setValues: v => {
         g[row - 1] = v[0].map(x => { if (/^=/.test(x)) throw new Error('formula written: ' + x); return x.replace(/^'/, ''); }); return a; } }; return a; }
@@ -27,10 +27,10 @@ function makeGas(source, opts) {
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     Utilities: {
       getUuid: () => { const h = [...Array(32)].map(() => Math.floor(Math.random() * 16).toString(16)).join(''); return h.replace(/(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-'); },
-      base64Decode: s => s, newBlob: (data, type, name) => ({ data, type, name }), formatDate: fmt,
+      base64Decode: s => s, base64Encode: s => s, newBlob: (data, type, name) => ({ data, type, name }), formatDate: fmt,
       parseDate: s => { const m = /^(\S+) (\d+):(\d+) (AM|PM)$/.exec(s); const h = m[2] % 12 + (m[4] === 'PM' ? 12 : 0); return new Date(`${m[1]}T${String(h).padStart(2, '0')}:${m[3]}:00+08:00`); }
     },
-    DriveApp: { createFolder: () => ({ getId: () => 'F' }), getFolderById: () => ({ createFile: b => { const u = 'drive://' + b.name; store.files[u] = `data:${b.type};base64,${b.data}`; return { getUrl: () => u }; } }) },
+    DriveApp: { createFolder: () => ({ getId: () => 'F' }), getFolderById: () => ({ createFile: b => { const u = 'https://drive.google.com/file/d/' + b.name.replace(/\W/g, '-') + '/view'; store.files[u] = `data:${b.type};base64,${b.data}`; return { getUrl: () => u }; } }), getFileById: id => ({ getBlob: () => { const [, t, x] = /^data:(.*?);base64,(.*)$/.exec(store.files['https://drive.google.com/file/d/' + id + '/view']); return { getContentType: () => t, getBytes: () => x }; } }) },
     CalendarApp: { getDefaultCalendar: () => ({
       createEvent: (title, start, end, o) => { const id = 'E' + (++store.n); store.events[id] = { title, start, end, ...o }; return { getId: () => id }; },
       getEventById: id => store.events[id] ? { deleteEvent: () => { delete store.events[id]; } } : null }) },

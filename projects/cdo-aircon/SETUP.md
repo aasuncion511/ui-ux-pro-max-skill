@@ -48,12 +48,17 @@ Huwag baguhin ang ayos ng columns o ang status sa tab na **Requests**. Ang JOB D
 
 ## Admin dashboard
 Unang bubukas pag-login sa `#admin`. Binabasa nito ang tab na **Requests**, kaya walang dagdag na setup.
-- **Do now:** ang mga kailangang gawin, may **Open** papunta mismo sa request. Isa lang bawat request.
+- **Do now:** ang mga kailangang gawin, may **Open** para gawin agad doon: presyo, confirm, Job Order, bayad. Isa lang bawat request.
+- **New inquiry:** para sa tumawag, nag-chat o nagtanong nang personal. Walang aalis na message hangga't walang presyo.
+- **Close a date:** kapalit ng pag-type sa tab na **Blocked dates**.
+- **Client already said yes?** (sa loob ng request): ikaw ang pipili ng schedule kapag um-oo sila sa tawag o chat.
+- Nasa request din ang **Edit client details**, mga picture at patunay ng bayad, **Undo**, at **Delete**. Nabubura sa Sheet ang row kapag nag-Delete.
+- **Send reminder** sa Cleaning due. Sa **Clients** naman ang **New booking** at **Stop cleaning reminders** (kapalit ng pag-type ng `STOP`).
 - **Your margin this month:** `MARGIN` sa Code.gs x bilang ng mga job na Done ngayong buwan (isang margin bawat quotation, kahit ilang aircon). Ang natitira sa presyo ay sa service provider. **Still to collect:** buong presyo ng mga Scheduled.
 - Kapag pinalitan ang `MARGIN`, magbabago rin ang kuwenta ng mga lumang job. Huwag ilagay ang halaga sa `app.js` o sa repo: nababasa iyon ng publiko.
 - **Repeat clients:** parehong mobile number na may 2 o higit pang tapos na job.
 - **Cleaning due:** 4 months mula sa huling cleaning. Kapag pinalitan ang `CLEAN_EVERY_MONTHS` sa Code.gs, palitan din ang `EVERY` sa `app.js`.
-- Huling 300 requests lang ang binibilang. Burahin ang TEST rows sa Sheet para hindi masama sa kita.
+- Huling 300 requests lang ang binibilang. Burahin ang TEST requests (**Delete**) para hindi masama sa kita.
 
 ## Facebook Page: mga reply
 Palitan ang SITE ng totoong link.

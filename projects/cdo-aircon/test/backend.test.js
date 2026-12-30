@@ -231,3 +231,36 @@ test('margin: sa admin lang lumalabas, wala sa customer, messages at emails', ()
   const seen = JSON.stringify([ok(g.call({ action: 'quote.get', ...q })), ok(g.call({ action: 'quote.find', id: q.id, phone: REQ.phone })), g.store.mails.map(m => [m.subject, m.body, m.htmlBody.replace(/style="[^"]*"/g, '')])]);
   assert.doesNotMatch(seen, /₱437|\b437\b|2,?063|margin/i);
 });
+const A = (g, action, o) => g.call({ action: 'admin.' + action, key: g.key, ...o });
+const INQ = { name: 'Bea', phone: '0917 555 0001', channel: 'Messenger', service: 'Cleaning', units: '', address: '', email: '', notes: '' };
+test('dashboard: inquiry, presyo, oo sa chat, edit, tapos, undo, bura; walang Sheet', () => {
+  const g = boot('2026-12-28T10:00:00+08:00');
+  assert.equal(A(g, 'add', { ...INQ, phone: '12' }).ok, false); assert.equal(A(g, 'add', { ...INQ, channel: 'Email' }).ok, false); assert.equal(g.call({ action: 'admin.add', ...INQ }).code, 'auth');
+  const { id } = ok(A(g, 'add', INQ)); assert.equal(g.store.mails.length, 0); assert.equal(rowOf(g, id).status, 'New');
+  const go = { id, date: '2026-12-31', time: '1:00 PM', technician: 'Jun' };
+  assert.equal(A(g, 'confirm', go).ok, false);
+  ok(A(g, 'quote', { id, items: [{ label: 'Split', amount: 2800 }] }));
+  assert.match(A(g, 'confirm', go).error, /address/); ok(A(g, 'edit', { ...INQ, id, address: 'Carmen' }));
+  assert.match(A(g, 'confirm', { ...go, date: '2026-12-27' }).error, /over/);
+  ok(A(g, 'confirm', go)); let r = rowOf(g, id); assert.equal(r.status, 'Confirmed'); assert.doesNotMatch(r.message, /changed the time/); assert.match(r.message, /Confirmed na/);
+  assert.match(A(g, 'edit', { ...INQ, id, address: 'Gusa', channel: 'Viber' }).error, /waiting message/); ok(A(g, 'sent', { id }));
+  assert.equal(A(g, 'edit', { ...INQ, id }).ok, false); ok(A(g, 'edit', { ...INQ, id, address: 'Gusa' }));
+  assert.equal(Object.keys(g.store.events).length, 1); assert.equal(Object.values(g.store.events)[0].location, 'Gusa');
+  assert.equal(A(g, 'delete', { id }).ok, false); ok(A(g, 'done', { id, payRef: 'R1' })); r = rowOf(g, id); assert.equal(r.payRef, 'R1');
+  ok(A(g, 'reopen', { id })); r = rowOf(g, id); assert.equal(r.status, 'Confirmed'); assert.equal(r.doneOn, ''); ok(A(g, 'done', { id }));
+  const other = ok(A(g, 'add', { ...INQ, phone: '09175550002' })).id; ok(A(g, 'delete', { id })); assert.equal(rowOf(g, id), undefined); assert.equal(rowOf(g, other).name, 'Bea'); assert.equal(Object.keys(g.store.events).length, 0);
+  ok(A(g, 'cancel', { id: other })); ok(A(g, 'reopen', { id: other })); assert.equal(rowOf(g, other).status, 'New');
+});
+test('dashboard: isara at buksan ang petsa', () => {
+  const g = boot('2026-12-28T10:00:00+08:00'), days = () => g.schedule().days.map(d => d.date);
+  ok(A(g, 'block', { date: '2026-12-29', reason: '=HYPERLINK(1)' })); assert.ok(!days().includes('2026-12-29')); assert.equal(A(g, 'block', { date: '2026-12-29' }).ok, false); assert.equal(A(g, 'block', { date: '2026-12-01' }).ok, false);
+  assert.deepEqual(ok(A(g, 'list')).blocked.map(x => x.date), ['2026-12-29']); ok(A(g, 'unblock', { date: '2026-12-29' })); assert.ok(days().includes('2026-12-29'));
+});
+test('dashboard: reminder, stop, at litrato', () => {
+  const g = boot('2026-12-28T10:00:00+08:00'), fin = o => { const { id } = ok(A(g, 'add', { ...INQ, address: 'x', ...o })); ok(A(g, 'quote', { id, items: [{ label: 'a', amount: 900 }] })); ok(A(g, 'confirm', { id, date: o.date, time: '1:00 PM', technician: 'J' })); ok(A(g, 'done', { id })); ok(A(g, 'sent', { id })); return id; };
+  const id = fin({ date: '2026-12-29' }), m = fin({ date: '2026-12-30', phone: '09175550009', email: 'b@b.co' });
+  assert.equal(ok(A(g, 'remind', { id })).manual, true); assert.match(rowOf(g, id).message, /Book here/); ok(A(g, 'sent', { id })); assert.match(rowOf(g, id).reminded, /^sent/); assert.equal(A(g, 'remind', { id }).ok, false);
+  ok(A(g, 'stop', { phone: '9175550009', on: '1' })); assert.match(A(g, 'remind', { id: m }).error, /stop/); ok(A(g, 'stop', { phone: '9175550009', on: '' }));
+  assert.equal(ok(A(g, 'remind', { id: m })).manual, false); assert.equal(g.store.mails.at(-1).to, 'b@b.co');
+  const p = ok(g.call({ ...REQ, photos: [IMG] })).id; assert.equal(ok(A(g, 'picture', { id: p, n: '0' })).src, IMG); assert.equal(A(g, 'picture', { id: p, n: '1' }).ok, false);
+});

@@ -193,6 +193,7 @@ var ACTIONS = {
   'admin.list': function () {
     return {
       slots: SETTINGS.SLOTS, wait: SETTINGS.WAIT_MINUTES, next: next_(), reviews: reviews_().length, pay: payNames_(), margin: Number(SETTINGS.MARGIN) || 0,
+      blocked: blocked_().filter(function (x) { return x.date >= now_('yyyy-MM-dd'); }).sort(function (x, y) { return x.date < y.date ? -1 : 1; }),
       rows: rows_().slice(-300).reverse().map(function (r) {
         var o = {}; COLS.forEach(function (c) { if (c !== 'token' && c !== 'eventId') o[c] = r[c]; });
         o.items = items_(r); return o;
@@ -230,10 +231,13 @@ var ACTIONS = {
 
   'admin.confirm': function (b) {
     var r = byId_(b.id), again = r.status === ST.CONFIRMED || r.status === ST.REBOOK; // again = inilipat o ni-rebook
-    if (r.status !== ST.BOOKED && !again) fail_('The customer has not picked a schedule yet.');
+    var agreed = r.status === ST.QUOTED; // um-oo sa tawag o chat: ang admin na ang pumili ng schedule
+    if (r.status !== ST.BOOKED && !again && !agreed) fail_('Send the price first.');
+    if (!r.address) fail_('Add the address first. Open Edit client details.');
     if (!/^\d{4}-\d\d-\d\d$/.test(b.date) || SETTINGS.SLOTS.indexOf(b.time) < 0) fail_('Please check the date and time.');
     if (taken_(b.date, b.time, r.id) >= SETTINGS.TEAMS) fail_('There is already a booking at that time.');
     var moved = b.date !== r.date || b.time !== r.time;
+    if (moved && b.date < now_('yyyy-MM-dd')) fail_('That date is already over.');
     var tech = text_(b.technician, 80);
     if (!tech) fail_('Add the technician’s name. The website promises it to the customer.');
     var tel = text_(b.techPhone, 30);
@@ -244,18 +248,11 @@ var ACTIONS = {
     if (moved) r.reminded = '';
     r.techPhone = tel; r.jobOrder = '';
     r.date = b.date; r.time = b.time; r.technician = tech;
-    var old = r.eventId;
-    var start = Utilities.parseDate(r.date + ' ' + r.time, TZ, 'yyyy-MM-dd h:mm a');
-    r.eventId = CalendarApp.getDefaultCalendar().createEvent(r.id + ' ' + r.service + ': ' + r.name, start,
-      new Date(start.getTime() + SETTINGS.SLOT_MINUTES * 60000), {
-        location: r.address,
-        description: [r.units, r.notes, 'Phone: ' + r.phone, 'Team: ' + r.technician, 'To pay after the job (' + payNames_() + ' only, no cash): ' + peso_(r.total)].filter(String).join('\n')
-      }).getId();
-    if (old) { var ev = CalendarApp.getDefaultCalendar().getEventById(old); if (ev) ev.deleteEvent(); }
+    event_(r);
     r.status = ST.CONFIRMED;
     write_(r);
     var lines = ['Hi ' + r.name + ',', again ? 'Your booking is updated. Please check the new details.' : 'Confirmed na imong schedule!'];
-    if (moved && !again) lines.push('We changed the time based on the team’s availability. Please reply right away kung dili ka available.');
+    if (moved && !again && !agreed) lines.push('We changed the time based on the team’s availability. Please reply right away kung dili ka available.');
     lines.push(['Schedule', when_(r)], ['Address', r.address], ['Technician', r.technician], ['To pay after the service', peso_(r.total)]);
     lines.push(payRule_());
     pay_().forEach(function (m) { lines.push([m.name, m.number + ' (' + m.holder + ')']); });
@@ -268,12 +265,17 @@ var ACTIONS = {
   /** Naipadala na ang Job Order sa technician. Nabubura kapag nagbago ang schedule o technician. */
   'admin.joborder': function (b) { var r = byId_(b.id); if (r.status !== ST.CONFIRMED) fail_('Only confirmed bookings have a Job Order.'); r.jobOrder = now_('yyyy-MM-dd HH:mm'); write_(r); return { at: r.jobOrder }; },
 
-  'admin.sent': function (b) { var r = byId_(b.id); r.message = ''; write_(r); return { ok: true }; },
+  'admin.sent': function (b) {
+    var r = byId_(b.id); r.message = '';
+    if (r.status === ST.DONE && /^due /.test(r.reminded)) r.reminded = 'sent ' + now_('yyyy-MM-dd');
+    write_(r); return { ok: true };
+  },
 
   /** Isang tick = tapos ang job, bayad na, at may hiling na review. Parehong link para sa lahat ng customer, masaya man o hindi. */
   'admin.done': function (b) {
     var r = byId_(b.id), links = reviews_();
     if (r.status !== ST.CONFIRMED) fail_('Only confirmed bookings can be marked as done.');
+    if (b.payRef) { r.payRef = text_(b.payRef, 60); r.paidOn = r.paidOn || now_('yyyy-MM-dd HH:mm'); }
     r.status = ST.DONE; r.doneOn = now_('yyyy-MM-dd HH:mm'); r.message = ''; write_(r);
     req_().getRange(r._row, TICK).setValue(true);
     var lines = ['Hi ' + r.name + ',', 'Salamat kaayo! We received your payment of ' + peso_(r.total) + ' and your aircon ' + r.service.toLowerCase() + ' is done.'];
@@ -306,8 +308,111 @@ var ACTIONS = {
     if (r.status === ST.DONE || r.status === ST.CANCELLED) fail_('This request is already closed.');
     if (r.eventId) { var ev = CalendarApp.getDefaultCalendar().getEventById(r.eventId); if (ev) ev.deleteEvent(); }
     r.status = ST.CANCELLED; r.eventId = ''; r.message = ''; write_(r); return { ok: true };
+  },
+
+  // ---------- ADMIN: lahat ng dati ay sa Sheet o email lang nagagawa ----------
+  /** Nag-inquire sa tawag, chat o personal. Walang email na aalis; ang quotation ang unang mapupunta sa customer. */
+  'admin.add': function (b) {
+    var r = client_(b, { created: now_('yyyy-MM-dd HH:mm'), status: ST.NEW, token: Utilities.getUuid().replace(/-/g, '').slice(0, 16) });
+    var p = PropertiesService.getScriptProperties(), n = Number(p.getProperty('SEQ') || 1000) + 1;
+    p.setProperty('SEQ', String(n)); r.id = 'AC' + n; write_(r);
+    return { id: r.id };
+  },
+  'admin.edit': function (b) {
+    var r = byId_(b.id), channel = r.channel, warn = '';
+    client_(b, r);
+    if (r.message && r.channel !== channel) { // para sa dating app ang nakahandang message
+      if (r.status !== ST.QUOTED) fail_('Send the waiting message first, then change where we send messages.');
+      r.message = ''; warn = 'Saved. Please send the quotation again, because you changed where we send it.';
+    }
+    if (r.status === ST.CONFIRMED) { event_(r); r.jobOrder = ''; warn = warn || 'Saved. Google Calendar is updated. Please send the Job Order again.'; }
+    write_(r); return { warning: warn };
+  },
+  'admin.reopen': function (b) {
+    var r = byId_(b.id);
+    if (r.status === ST.CANCELLED) {
+      r.status = r.total ? ST.QUOTED : ST.NEW; r.date = ''; r.time = '';
+      if (r.total) r.validUntil = addDays_(now_('yyyy-MM-dd'), SETTINGS.QUOTE_VALID_DAYS);
+    } else if (r.status === ST.DONE) {
+      if (r.date >= now_('yyyy-MM-dd') && taken_(r.date, r.time, r.id) >= SETTINGS.TEAMS) fail_('Another booking already has that time.');
+      r.status = ST.CONFIRMED; r.doneOn = ''; r.message = ''; r.reminded = '';
+      req_().getRange(r._row, TICK).setValue(false);
+    } else fail_('This request is still open.');
+    write_(r); return { ok: true };
+  },
+  'admin.delete': function (b) {
+    var r = byId_(b.id);
+    if (r.status !== ST.DONE && r.status !== ST.CANCELLED) fail_('Cancel this request first.');
+    if (r.eventId) { var ev = CalendarApp.getDefaultCalendar().getEventById(r.eventId); if (ev) ev.deleteEvent(); }
+    req_().deleteRow(r._row); cache_ = null; return { ok: true };
+  },
+  'admin.block': function (b) {
+    if (!/^\d{4}-\d\d-\d\d$/.test(b.date) || b.date < now_('yyyy-MM-dd')) fail_('Pick a date from today onwards.');
+    if (blocked_().some(function (x) { return x.date === b.date; })) fail_('That date is already closed.');
+    var s = blockedSheet_(), why = text_(b.reason, 80).replace(/^[=+\-@']+/, '');
+    s.getRange(s.getLastRow() + 1, 1, 1, 2).setNumberFormat('@').setValues([[b.date, why]]);
+    var n = rows_().filter(function (r) { return r.date === b.date && (r.status === ST.BOOKED || r.status === ST.CONFIRMED); }).length;
+    return { warning: n ? 'Closed for new bookings. You still have ' + n + ' booking(s) that day. Please move them.' : '' };
+  },
+  'admin.unblock': function (b) {
+    blocked_().filter(function (x) { return x.date === b.date; }).reverse().forEach(function (x) { blockedSheet_().deleteRow(x.row); });
+    return { ok: true };
+  },
+  /** Cleaning reminder mula sa dashboard, kahit wala pa ang CLEANING DUE email. */
+  'admin.remind': function (b) {
+    var r = byId_(b.id), p = phone_(r.phone);
+    var all = rows_().filter(function (x) { return phone_(x.phone) === p; }), last = all.filter(function (x) { return x.status !== ST.CANCELLED; }).pop();
+    if (all.some(function (x) { return /^stop/i.test(x.reminded); })) fail_('This client asked to stop the reminders.');
+    if (!last || last.id !== r.id || r.status !== ST.DONE || !r.doneOn) fail_('This client has a newer request.');
+    if (/^sent /.test(r.reminded)) fail_('The reminder was already sent.');
+    if (r.email) {
+      if (!tryMail_(r.email, 'Time for your next cleaning?', cleaningLines_(r).concat(STOP_LINE), 'Book my next cleaning', SETTINGS.SITE_URL + '#request')) fail_('The email was not sent. Please try again later.');
+      r.reminded = 'sent ' + now_('yyyy-MM-dd');
+    } else { r.message = cleaningMessage_(r); r.reminded = 'due ' + nextCleaning_(r); }
+    write_(r); return { manual: !r.email };
+  },
+  'admin.stop': function (b) {
+    var p = phone_(b.phone), list = rows_().filter(function (x) { return phone_(x.phone) === p && x.status === ST.DONE; });
+    if (!list.length) fail_('This client has no finished job yet.');
+    if (b.on) { var r = list.pop(); r.reminded = 'STOP'; if (r.message) r.message = ''; write_(r); }
+    else list.forEach(function (x) { if (/^stop/i.test(x.reminded)) { x.reminded = ''; write_(x); } });
+    return { ok: true };
+  },
+  /** Litrato ng aircon o patunay ng bayad, para hindi na kailangang buksan ang Drive. */
+  'admin.picture': function (b) {
+    var r = byId_(b.id), url = b.proof ? r.proof : r.photos.split('\n')[Number(b.n) || 0], m = /\/d\/([\w-]+)/.exec(url || '');
+    if (!m) fail_('We cannot find that picture.');
+    var f = DriveApp.getFileById(m[1]).getBlob();
+    return { src: 'data:' + f.getContentType() + ';base64,' + Utilities.base64Encode(f.getBytes()) };
   }
 };
+/** Mga detalye ng client mula sa Admin. Puwedeng blangko ang address habang nagtatanong pa lang. */
+function client_(b, r) {
+  var c = { name: text_(b.name, 80), phone: text_(b.phone, 30), email: text_(b.email, 120).toLowerCase(), address: text_(b.address, 300),
+    service: text_(b.service, 40), units: text_(b.units, 500), notes: text_(b.notes, 1000), channel: text_(b.channel, 20) };
+  if (!c.name) fail_('Add the client’s name.');
+  if (!/^(0|63)?9\d{9}$/.test(c.phone.replace(/\D/g, ''))) fail_('Please check the mobile number.');
+  if (CHANNELS.indexOf(c.channel) < 0) fail_('Choose where we will send the messages.');
+  if ((c.email || c.channel === 'Email') && !/^\S+@\S+\.\S+$/.test(c.email)) fail_('Please check the email address.');
+  if (!c.service) fail_('Choose the service.');
+  if (!c.address && r.status !== ST.NEW && r.status !== ST.QUOTED) fail_('The address cannot be blank.');
+  Object.keys(c).forEach(function (k) { r[k] = c[k]; });
+  return r;
+}
+/** Bagong event sa Google Calendar, kapalit ng luma. */
+function event_(r) {
+  var old = r.eventId, start = Utilities.parseDate(r.date + ' ' + r.time, TZ, 'yyyy-MM-dd h:mm a');
+  r.eventId = CalendarApp.getDefaultCalendar().createEvent(r.id + ' ' + r.service + ': ' + r.name, start,
+    new Date(start.getTime() + SETTINGS.SLOT_MINUTES * 60000), {
+      location: r.address,
+      description: [r.units, r.notes, 'Phone: ' + r.phone, 'Team: ' + r.technician, 'To pay after the job (' + payNames_() + ' only, no cash): ' + peso_(r.total)].filter(String).join('\n')
+    }).getId();
+  if (old) { var ev = CalendarApp.getDefaultCalendar().getEventById(old); if (ev) ev.deleteEvent(); }
+}
+function blockedSheet_() { return SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID')).getSheetByName('Blocked dates'); }
+function blocked_() {
+  return blockedSheet_().getDataRange().getDisplayValues().map(function (v, i) { return { date: v[0].trim(), reason: v[1] || '', row: i + 1 }; }).slice(1).filter(function (x) { return x.date; });
+}
 
 // ---------- AUTOMATIC (naka-install ng setup) ----------
 /** Araw-araw: paalala sa mga naka-schedule bukas, at listahan para sa admin. */
@@ -353,8 +458,7 @@ function cleaningDue_() {
     if (!tryMail_(admin_(), 'CLEANING DUE ' + niceDate_(due) + ': ' + r.name + ' (' + r.id + ')',
       [r.name + ', ' + r.phone + '. Last cleaning: ' + niceDate_(r.doneOn.slice(0, 10)) + '.'],
       r.email ? 'Send email to client' : 'Send ' + how + ' message to client', r.email ? SETTINGS.SITE_URL + '#remind-' + r.id + '-' + r.token : SETTINGS.SITE_URL + '#admin')) return;
-    if (!r.email) r.message = message_(r, cleaningLines_(r).concat('Book here: ' + SETTINGS.SITE_URL + '#request', STOP_LINE), '',
-      'Almost ' + SETTINGS.CLEAN_EVERY_MONTHS + ' months na since your aircon cleaning. Want to book again? Text us or visit our website. Reply STOP kung ayaw na ug reminder.');
+    if (!r.email) r.message = cleaningMessage_(r);
     r.reminded = 'due ' + due; write_(r);
   });
 }
@@ -363,6 +467,10 @@ var STOP_LINE = 'Ayaw na ug reminder? Just reply STOP.';
 function nextCleaning_(r) {
   var d = r.doneOn.slice(0, 10).split('-').map(Number), m = d[1] - 1 + SETTINGS.CLEAN_EVERY_MONTHS;
   return new Date(Date.UTC(d[0], m, Math.min(d[2], new Date(Date.UTC(d[0], m + 1, 0)).getUTCDate()))).toISOString().slice(0, 10);
+}
+function cleaningMessage_(r) {
+  return message_(r, cleaningLines_(r).concat('Book here: ' + SETTINGS.SITE_URL + '#request', STOP_LINE), '',
+    'Almost ' + SETTINGS.CLEAN_EVERY_MONTHS + ' months na since your aircon cleaning. Want to book again? Text us or visit our website. Reply STOP kung ayaw na ug reminder.');
 }
 function cleaningLines_(r) {
   return ['Hi ' + r.name + ',', 'Reminder lang: almost ' + SETTINGS.CLEAN_EVERY_MONTHS + ' months na since your last aircon cleaning (' + niceDate_(r.doneOn.slice(0, 10)) + ').',
@@ -388,8 +496,7 @@ function jobDoneTick(e) {
 // ---------- SCHEDULE ----------
 /** Unang WINDOW_DAYS na bukas na araw mula bukas. Kung puno lahat, hahanap ng pinakamaagang araw na may bakante. */
 function schedule_() {
-  var blocked = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID'))
-    .getSheetByName('Blocked dates').getDataRange().getDisplayValues().slice(1).map(function (r) { return r[0].trim(); });
+  var blocked = blocked_().map(function (x) { return x.date; });
   var earliest = new Date().getTime() + SETTINGS.MIN_LEAD_HOURS * 3600000;
   var today = now_('yyyy-MM-dd'), days = [], hasOpen = false;
   for (var i = 1; i <= 30 && (days.length < SETTINGS.WINDOW_DAYS || !hasOpen); i++) {
