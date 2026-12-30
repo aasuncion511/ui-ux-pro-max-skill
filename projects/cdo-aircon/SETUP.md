@@ -46,6 +46,14 @@ Ang ibig sabihin ng automatic: **Email lang** ang kusang umaalis. Sa Viber, SMS 
 
 Huwag baguhin ang ayos ng columns o ang status sa tab na **Requests**. Ang JOB DONE lang ang puwedeng galawin doon.
 
+## Admin dashboard
+Unang bubukas pag-login sa `#admin`. Binabasa nito ang tab na **Requests**, kaya walang dagdag na setup.
+- **Do now:** ang mga kailangang gawin, may **Open** papunta mismo sa request. Isa lang bawat request.
+- **Earned this month:** total ng mga job na Done ngayong buwan. **Still to collect:** total ng mga Scheduled.
+- **Repeat clients:** parehong mobile number na may 2 o higit pang tapos na job.
+- **Cleaning due:** 4 months mula sa huling cleaning. Kapag pinalitan ang `CLEAN_EVERY_MONTHS` sa Code.gs, palitan din ang `EVERY` sa `app.js`.
+- Huling 300 requests lang ang binibilang. Burahin ang TEST rows sa Sheet para hindi masama sa kita.
+
 ## Facebook Page: mga reply
 Palitan ang SITE ng totoong link.
 

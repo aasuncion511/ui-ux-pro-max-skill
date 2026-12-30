@@ -2,7 +2,7 @@
 
 **Idea:** the page looks like a real CDO home, not an app. Photos carry it; the interface stays plain.
 
-- **Colour, taken from the photos:** pail blue `#114a9c` (actions, trust section), painted-wall green `#eaf0e6` (quiet sections), ink `#1c2622`, white. Yellow `#ffe39a` only on the payment box.
+- **Colour, taken from the photos:** pail blue `#114a9c` (actions, trust section), painted-wall green `#eaf0e6` (quiet sections), ink `#1c2622`, white. Yellow `#ffe39a` only on the payment box, and on **Do now** in the Admin dashboard.
 - **Type:** Archivo for everything, 750 to 400 weight. Radius 8px. No shadows, icons or drawings.
 - **Hero:** photo with the bare wall holding the headline and three working choices. Stacks at 1080px and below.
 - **Language:** Bisaya for feelings and reassurance, English for price, payment and rules, Tagalog only in common words.

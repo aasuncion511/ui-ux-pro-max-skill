@@ -243,7 +243,7 @@
 
   // ---------- admin ----------
   const KEY = 'aircon-admin'; let key = ''; try { key = localStorage.getItem(KEY) || ''; } catch {}
-  let tab = '';
+  let tab = '', page = '';
   const TABS = [['New', 'New'], ['Quoted', 'Waiting for customer'], ['To confirm', 'To confirm'], ['Confirmed', 'Scheduled'], ['Rebooking', 'For rebooking'], ['Done', 'Done'], ['Cancelled', 'Cancelled']];
   function login(msg) {
     show(`<h1>Admin</h1><form id="login" style="padding:0;gap:16px"><label class="field">Passcode <input id="passcode" type="password" autocomplete="current-password"></label><p class="err" role="alert">${esc(msg || '')}</p><button class="btn">Log in</button></form>`);
@@ -252,19 +252,26 @@
   async function admin(flash, goTab) {
     if (window.DEMO) key = window.DEMO.key;
     if (!key) return login();
-    if (view.hidden || !$('list')) show('<p role="status">Opening…</p>', true);
+    if (view.hidden || !$('adm')) show('<p role="status">Opening…</p>', true);
     let d; try { d = await api({ action: 'admin.list', key }); } catch (x) { if (x.code === 'auth') { key = ''; try { localStorage.removeItem(KEY); } catch {} } return login(x.message); }
     try { if (!window.DEMO) localStorage.setItem(KEY, key); } catch {}
     const count = s => d.rows.filter(r => r.status === s).length;
     if (!tab || flash) tab = ['To confirm', 'New', 'Quoted', 'Confirmed'].find(count) || 'New';
     if (goTab) tab = goTab;
+    if (flash || goTab) page = 'requests';
+    if (!page) page = 'home';
+    const D = summary(d.rows), PAGES = [['home', 'Dashboard'], ['requests', 'Requests'], ['clients', 'Clients']];
+    const frame = html => { show(`<div class="adm" id="adm"><div class="side" role="navigation" aria-label="Admin">${PAGES.map(([k, l]) => `<button type="button" data-page="${k}" ${k === page ? 'aria-current="page"' : ''}>${l}${k === 'home' && D.todo.length ? ` <b>${D.todo.length}<span class="sr"> to do</span></b>` : ''}</button>`).join('')}</div><div class="pane">${html}</div></div>`, true); };
     const file = (u, label) => window.DEMO ? `<img src="${esc(window.DEMO.file(u))}" alt="${label}">` : `<a href="${esc(u)}" target="_blank" rel="noopener">Open ${label}</a>`;
     const paint = () => {
+      if (page === 'home') return frame(dashboard(D));
+      if (page === 'clients') return frame(`<h1>Clients</h1><label class="field">Find a client <input id="find" type="search" placeholder="Name, mobile number or address" autocomplete="off"></label><div id="people">${people(D.clients)}</div>`);
       const list = d.rows.filter(r => r.status === tab);
-      show(`<h1>Requests</h1>${flash ? `<p class="note" role="status">${esc(flash)}</p>` : ''}
+      frame(`<h1>Requests</h1>${flash ? `<p class="note" role="status">${esc(flash)}</p>` : ''}
         <div class="tabs" role="group" aria-label="Request status">${TABS.map(([s, l]) => `<button type="button" data-tab="${s}" aria-pressed="${s === tab}">${l} (${count(s)})</button>`).join('')}</div>
-        <div id="list">${list.map((r, i) => `<details class="req" data-id="${r.id}" ${i && !r.message ? '' : 'open'}><summary>${esc(r.name)}${r.message ? ' (message not sent yet)' : ''} <span>${esc(r.id)}, ${esc(r.service)}${r.date ? ', ' + day(r.date, { weekday: 'short', month: 'short', day: 'numeric' }) + ' ' + esc(r.time) : ''}</span></summary><div class="body">${card(r)}</div></details>`).join('') || '<p>No requests here.</p>'}</div><datalist id="techs">${Object.keys(techs).map(t => `<option value="${esc(t)}">`).join('')}</datalist>`, true);
+        <div id="list">${list.map((r, i) => `<details class="req" data-id="${r.id}" ${i && !r.message ? '' : 'open'}><summary>${esc(r.name)}${r.message ? ' (message not sent yet)' : ''} <span>${esc(r.id)}, ${esc(r.service)}${r.date ? ', ' + day(r.date, { weekday: 'short', month: 'short', day: 'numeric' }) + ' ' + esc(r.time) : ''}</span></summary><div class="body">${card(r)}</div></details>`).join('') || '<p>No requests here.</p>'}</div><datalist id="techs">${Object.keys(techs).map(t => `<option value="${esc(t)}">`).join('')}</datalist>`);
     };
+    const open = id => { const r = d.rows.find(x => x.id === id); page = 'requests'; tab = r.status; flash = ''; paint(); view.querySelectorAll('.req').forEach(x => { x.open = x.dataset.id === id; }); const x = view.querySelector(`.req[data-id="${id}"]`); x.scrollIntoView({ block: 'start', behavior: 'instant' }); x.querySelector('summary').focus({ preventScroll: true }); };
     const itemRow = (l, a) => `<div class="item"><input class="il" aria-label="Item" maxlength="120" value="${esc(l)}" placeholder="Item"><input class="ia" aria-label="Price" inputmode="decimal" value="${esc(a)}" placeholder="₱"></div>`;
     const techs = {}; d.rows.forEach(r => { if (r.technician && r.techPhone && !techs[r.technician]) techs[r.technician] = r.techPhone; }); // kilalang technician: kusang lalabas ang number
     const job = r => `JOB ORDER ${r.id}\n\nWHEN: ${day(r.date, LONG)}, ${r.time}\nTECHNICIAN: ${r.technician}\n\nJOB: ${r.service}\nAIRCON: ${r.units || 'See picture'}${r.items.length ? '\nQUOTED: ' + r.items.map(i => i.label).join('; ') : ''}${r.notes ? '\nNOTES: ' + r.notes : ''}\n\nCUSTOMER: ${r.name}\nPHONE: ${r.phone}\nADDRESS: ${r.address}\n\nTO COLLECT: ${peso(r.total)}, ${d.pay} to the office. Do not accept cash.\n\nREMINDERS\n1. Before you leave, call us and wait for our OK that the payment is in.\n2. Naay dugang nga sira? Call us first for a new quotation.\n3. Walay tawo sa balay? Wait ${d.wait} minutes, then call us.\n\nReply OK if you got this Job Order.`;
@@ -301,12 +308,15 @@
     const when = r => `<div class="two"><label class="field">Date <input type="date" class="cd" value="${r.date}"></label><label class="field">Time <select class="ct">${d.slots.map(s => `<option ${s === r.time ? 'selected' : ''}>${s}</option>`).join('')}</select></label></div>
         <label class="field">Technician <small>The customer will see this name</small><input class="tech" maxlength="80" list="techs" placeholder="Who is going?" value="${esc(r.technician || '')}"></label><label class="field">Technician’s Viber number <small>For the Job Order. The customer will not see this</small><input class="techtel" type="tel" inputmode="tel" maxlength="30" placeholder="09XX XXX XXXX" value="${esc(r.techPhone || '')}"></label>`;
     paint();
-    view.oninput = e => { if (e.target.matches('.tech') && techs[e.target.value]) e.target.closest('.req').querySelector('.techtel').value = techs[e.target.value]; };
+    view.oninput = e => { if (e.target.id === 'find') { const q = e.target.value.trim().toLowerCase(), n = q.replace(/\D/g, '').replace(/^(63|0)/, ''); $('people').innerHTML = people(D.clients.filter(c => (c.name + ' ' + c.address).toLowerCase().includes(q) || (n.length > 2 && c.key.includes(n)))); return; } if (e.target.matches('.tech') && techs[e.target.value]) e.target.closest('.req').querySelector('.techtel').value = techs[e.target.value]; };
     view.onclick = async e => {
       const jo = e.target.closest('[data-jo]');
       if (jo) { const bx = jo.closest('.req'), out = bx.querySelector('.jo'); api({ action: 'admin.joborder', key, id: bx.dataset.id }).then(x => { const row = d.rows.find(r => r.id === bx.dataset.id); if (row) row.jobOrder = x.at; out.textContent = 'Marked as sent. Please paste and send it in Viber.'; }, x => { out.textContent = x.message; }); return; }
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.tab) { tab = b.dataset.tab; flash = ''; paint(); view.querySelector(`[data-tab="${tab}"]`).focus(); return; }
+      if (b.dataset.page) { page = b.dataset.page; flash = ''; if (page === 'home') return admin(); paint(); view.querySelector(`[data-page="${page}"]`).focus(); return; }
+      if (b.dataset.open) return open(b.dataset.open);
+      if (b.dataset.more) { b.closest('section').querySelectorAll('[hidden]').forEach(x => { x.hidden = false; }); b.remove(); return; }
+      if (b.dataset.tab) { page = 'requests'; tab = b.dataset.tab; flash = ''; paint(); view.querySelector(`[data-tab="${tab}"]`).focus(); return; }
       const act = b.dataset.act; if (!act) return;
       const box = b.closest('.req'), r = d.rows.find(x => x.id === box.dataset.id), q = s => box.querySelector(s), err = q('.err');
       if (act === 'additem') { q('.items').insertAdjacentHTML('beforeend', itemRow('', '')); q('.items').lastElementChild.firstElementChild.focus(); return; }
@@ -323,6 +333,64 @@
       } catch (x) { err.textContent = x.message; }
     };
   }
+  // ---------- dashboard: lahat ay kinukuwenta mula sa admin.list, kaya walang dagdag sa backend ----------
+  const EVERY = 4; // buwan bago due ang susunod na cleaning. Dapat pareho ng CLEAN_EVERY_MONTHS sa Code.gs
+  const SHORT = { weekday: 'short', month: 'short', day: 'numeric' }, tail = p => p.replace(/\D/g, '').slice(-10), plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+  const sum = a => a.reduce((t, r) => t + (Number(r.total) || 0), 0);
+  const plusMonths = (ymd, n) => { const [y, m, dd] = ymd.split('-').map(Number), last = new Date(Date.UTC(y, m - 1 + n + 1, 0)).getUTCDate(); return new Date(Date.UTC(y, m - 1 + n, Math.min(dd, last))).toISOString().slice(0, 10); };
+  function summary(rows) { // rows: bago hanggang luma
+    const now = new Date(), today = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }), tom = addDay(today, 1);
+    const wait = c => { const h = Math.floor((now - Date.parse(c.replace(' ', 'T') + ':00+08:00')) / 36e5); return h < 1 ? 'just now' : h < 24 ? plural(h, 'hour') + ' ago' : plural(Math.floor(h / 24), 'day') + ' ago'; };
+    const at = r => (r.date === today ? 'Today' : r.date === tom ? 'Tomorrow' : day(r.date, SHORT)) + ', ' + r.time;
+    const mins = t => { const m = /(\d+):(\d+) (AM|PM)/.exec(t) || [0, 0, 0, 'AM']; return m[1] % 12 * 60 + +m[2] + (m[3] === 'PM' ? 720 : 0); }, bySched = (a, b) => a.date.localeCompare(b.date) || mins(a.time) - mins(b.time);
+    const todo = []; // isang gawain lang bawat request: ang pinakauna
+    rows.forEach(r => {
+      const s = r.status, add = (rank, what, why) => todo.push({ r, rank, what, why });
+      if (r.message && s !== 'Cancelled') add(2, 'Send the ' + r.channel + ' message', 'It is ready. You only need to send it.');
+      else if (s === 'Confirmed' && r.proof) add(0, 'Check the payment', peso(r.total) + ', sent ' + r.paidOn);
+      else if (s === 'Confirmed' && r.date < today) add(1, 'Close this job', 'It was on ' + day(r.date, SHORT) + '. Paid and done, or no one home?');
+      else if (s === 'To confirm') add(3, 'Confirm the schedule', at(r));
+      else if (s === 'New') add(4, 'Send the price', 'Asked ' + wait(r.created));
+      else if (s === 'Confirmed' && r.date <= tom && !r.jobOrder) add(5, 'Send the Job Order to ' + r.technician, at(r));
+      else if (s === 'Rebooking') add(6, 'Agree on a new date', 'No one was home last time');
+      else if (s === 'Quoted' && r.validUntil >= today && r.validUntil <= addDay(today, 2)) add(7, 'Follow up on the quotation', peso(r.total) + ', valid until ' + day(r.validUntil, SHORT));
+    });
+    todo.sort((a, b) => a.rank - b.rank || a.r.created.localeCompare(b.r.created));
+    const done = rows.filter(r => r.status === 'Done' && r.doneOn), month = today.slice(0, 7), inMonth = m => done.filter(r => r.doneOn.slice(0, 7) === m), back = n => plusMonths(month + '-01', -n).slice(0, 7);
+    const months = [5, 4, 3, 2, 1, 0].map(n => ({ m: back(n), total: sum(inMonth(back(n))), jobs: inMonth(back(n)).length })), first = months.findIndex(x => x.jobs);
+    const booked = rows.filter(r => r.status === 'Confirmed'), sched = booked.filter(r => r.date >= today && r.date <= addDay(today, 6)).sort(bySched);
+    const recent = rows.filter(r => r.created.slice(0, 10) >= addDay(today, -29)), n = f => recent.filter(f).length;
+    const steps = [['Asked for a price', recent.length], ['Got a price', n(r => r.quotedOn)], ['Picked a schedule', n(r => r.date || ['To confirm', 'Confirmed', 'Rebooking', 'Done'].includes(r.status))], ['Job done and paid', n(r => r.status === 'Done')]];
+    const map = new Map(); rows.forEach(r => { const k = tail(r.phone); if (!map.has(k)) map.set(k, { key: k, name: r.name, phone: r.phone, address: r.address, email: r.email, rows: [] }); map.get(k).rows.push(r); });
+    const clients = [...map.values()].map(c => { // parehong kondisyon ng cleaningDue_ sa Code.gs
+      const mine = c.rows.filter(r => r.status === 'Done' && r.doneOn), last = c.rows.find(r => r.status !== 'Cancelled');
+      const stop = c.rows.some(r => /^stop/i.test(r.reminded)), due = EVERY && !stop && last && last.status === 'Done' && last.doneOn && /cleaning/i.test(last.service) ? plusMonths(last.doneOn.slice(0, 10), EVERY) : '';
+      return { ...c, jobs: mine.length, paid: sum(mine), last: mine.map(r => r.doneOn).sort().pop() || '', due, stop, reminded: last ? last.reminded : '' };
+    });
+    return { today, tom, todo, sched, steps, clients, months: first < 0 ? [] : months.slice(first), open: rows.filter(r => r.status === 'Quoted' && r.validUntil >= today).length,
+      earned: months[5], before: months[4], collect: sum(booked), booked: booked.length, repeat: clients.filter(c => c.jobs > 1).length, served: clients.filter(c => c.jobs).length,
+      due: clients.filter(c => c.due && c.due <= addDay(today, 30)).sort((a, b) => a.due.localeCompare(b.due)) };
+  }
+  const more = (list, n, row) => list.map((x, i) => row(x, i >= n)).join(''), moreBtn = (list, n) => list.length > n ? `<button type="button" class="link" data-more="1">Show ${list.length - n} more</button>` : '';
+  function dashboard(D) {
+    const top = Math.max(1, ...D.months.map(m => m.total)), most = Math.max(1, D.steps[0][1]);
+    const groups = [...new Set(D.sched.map(r => r.date))], dayName = x => x === D.today ? 'Today' : x === D.tom ? 'Tomorrow' : day(x, { weekday: 'long' });
+    return `<div class="hello"><h1>Dashboard</h1><p>${day(D.today, LONG)} <button type="button" class="link" data-page="home">Refresh</button></p></div>
+      <div class="board"><div>
+      <section class="now"><h2>Do now</h2>${D.todo.length ? `<ul class="todo">${more(D.todo, 5, (t, hide) => `<li ${hide ? 'hidden' : ''}><div><b>${esc(t.what)}</b><span>${esc(t.r.name)}, ${esc(t.r.id)}. ${esc(t.why)}</span></div><button type="button" class="btn small" data-open="${t.r.id}">Open<span class="sr"> ${esc(t.r.id)}, ${esc(t.what)}</span></button></li>`)}</ul>${moreBtn(D.todo, 5)}` : '<p>Nothing to do right now. New requests will show here.</p>'}</section>
+      <section class="o3"><h2>Next 7 days</h2>${groups.length ? groups.map(g => `<h3>${dayName(g)} <span>${day(g, { month: 'short', day: 'numeric' })}</span></h3><ul class="plan">${D.sched.filter(r => r.date === g).map(r => `<li><b>${esc(r.time)}</b><div><button type="button" class="link" data-open="${r.id}">${esc(r.name)}</button><span>${esc(r.service)}, ${esc(r.technician)}</span><span>${esc(r.address)}</span></div></li>`).join('')}</ul>`).join('') : '<p>No confirmed jobs yet.</p>'}</section>
+      <section class="o5"><h2>From request to job</h2><p class="fine">Requests from the last 30 days.</p>${D.steps[0][1] ? `<ol class="bars">${D.steps.map(([l, n]) => `<li><span>${l}</span><b>${n}</b><i style="width:${n / most * 100}%"></i></li>`).join('')}</ol>${D.open ? `<p>${plural(D.open, 'client')} got a price but did not pick a schedule yet. <button type="button" class="link" data-tab="Quoted">See them</button></p>` : ''}` : '<p>No requests in the last 30 days.</p>'}</section>
+      </div><div>
+      <section class="sums"><h2 class="sr">Money and clients</h2><dl>
+        <div class="main"><dt>Earned this month</dt><dd>${peso(D.earned.total)}</dd><dd>${plural(D.earned.jobs, 'job')} done. Last month: ${peso(D.before.total)}</dd></div>
+        <div><dt>Still to collect</dt><dd>${peso(D.collect)}</dd><dd>${plural(D.booked, 'scheduled job')}</dd></div>
+        <div><dt>Repeat clients</dt><dd>${D.repeat}</dd><dd>of ${plural(D.served, 'client')} served</dd></div></dl></section>
+      <section class="o4"><h2>Cleaning due</h2><p class="fine">Clients to invite back in the next 30 days.</p>${D.due.length ? `<ul class="plan due">${more(D.due, 6, (c, hide) => `<li ${hide ? 'hidden' : ''}><b>${day(c.due, { month: 'short', day: 'numeric' })}</b><div><button type="button" class="link" data-open="${c.rows.find(r => r.status === 'Done').id}">${esc(c.name)}</button><span>${/^sent/.test(c.reminded) ? 'Reminder sent' : /^due/.test(c.reminded) ? (c.email ? 'Open your CLEANING DUE email to send the reminder' : 'Message is ready to send') : 'We will email you 3 days before'}</span></div></li>`)}</ul>${moreBtn(D.due, 6)}` : `<p>No one is due yet. Clients show here ${EVERY} months after a cleaning.</p>`}</section>
+      <section class="o6"><h2>Earned by month</h2>${D.months.length ? `<ol class="cols" style="--n:${D.months.length}">${D.months.map(m => `<li><b>${m.total ? peso(Math.round(m.total)) : '₱0'}</b><i style="height:${m.total / top * 150}px"></i><span>${day(m.m + '-01', { month: 'short' })}<small>${plural(m.jobs, 'job')}</small></span></li>`).join('')}</ol>` : '<p>Your first finished job will start this chart.</p>'}</section>
+      </div>      </div>`;
+  }
+  const people = list => list.map(c => `<details class="req"><summary>${esc(c.name)} <span>${c.jobs ? plural(c.jobs, 'job') + ' done, ' + peso(c.paid) : 'No finished job yet'}</span></summary><div class="body">${lines([['Phone', c.phone], ['Email', c.email], ['Address', c.address], ['Last service', c.last ? day(c.last.slice(0, 10), { month: 'long', day: 'numeric', year: 'numeric' }) : ''], ['Next cleaning', c.due ? day(c.due, { month: 'long', day: 'numeric', year: 'numeric' }) : ''], ['Reminders', c.stop ? 'Client asked to stop' : '']])}
+      <div class="acts"><a class="btn small" href="tel:+63${c.key}">Call</a>${c.rows.map(r => `<button type="button" class="btn small ghost" data-open="${r.id}">${esc(r.id)}, ${esc((TABS.find(t => t[0] === r.status) || [0, r.status])[1])}</button>`).join('')}</div></div></details>`).join('') || '<p>No client found.</p>';
   async function copy(b, text) {
     const old = b.textContent;
     try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch { b.textContent = 'Cannot copy, please select it'; }
@@ -342,7 +410,7 @@
     const rem = /^remind-(AC\d+)-([0-9a-f]+)$/.exec(h); if (rem) return remindPage(rem[1], rem[2]);
     view.onclick = view.oninput = null;
     if (m) return quotePage(m[1], m[2]);
-    if (h === 'admin') { tab = ''; return admin(); }
+    if (h === 'admin') { tab = page = ''; return admin(); }
     if (h === 'check') return checkPage();
     if (h === 'thanks' && !view.hidden) return;
     const was = home.hidden; home.hidden = $('cta').hidden = false; view.hidden = true; document.title = TITLE; view.innerHTML = '';
