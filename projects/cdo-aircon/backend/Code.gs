@@ -15,6 +15,7 @@ var SETTINGS = {
     { name: 'Maya', number: '', holder: '' } // blangkong number = hindi lalabas
   ],
   REVIEW_LINKS: { Facebook: 'https://www.facebook.com/freshstartcleaningservicescdo/reviews', Google: '' }, // link ng Reviews ng Page at ng Google Business Profile. Blangko = hindi lalabas
+  MARGIN: 0,                                 // iyong margin sa bawat job, sa piso. Ang natitira ay sa service provider. Sa Admin lang lumalabas. 0 = hindi ginagamit
   REMIND_HOUR: 17,                           // oras ng paalala, isang araw bago ang service
   CLEAN_EVERY_MONTHS: 4,                     // ilang buwan bago due ang susunod na cleaning. 0 = walang paalala
   CLEAN_NOTICE_DAYS: 3,                      // ilang araw bago due ka i-email
@@ -191,7 +192,7 @@ var ACTIONS = {
   // ---------- ADMIN ----------
   'admin.list': function () {
     return {
-      slots: SETTINGS.SLOTS, wait: SETTINGS.WAIT_MINUTES, next: next_(), reviews: reviews_().length, pay: payNames_(),
+      slots: SETTINGS.SLOTS, wait: SETTINGS.WAIT_MINUTES, next: next_(), reviews: reviews_().length, pay: payNames_(), margin: Number(SETTINGS.MARGIN) || 0,
       rows: rows_().slice(-300).reverse().map(function (r) {
         var o = {}; COLS.forEach(function (c) { if (c !== 'token' && c !== 'eventId') o[c] = r[c]; });
         o.items = items_(r); return o;

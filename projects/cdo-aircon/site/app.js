@@ -260,6 +260,7 @@
     if (goTab) tab = goTab;
     if (flash || goTab) page = 'requests';
     if (!page) page = 'home';
+    MARGIN = d.margin || 0;
     const D = summary(d.rows), PAGES = [['home', 'Dashboard'], ['requests', 'Requests'], ['clients', 'Clients']];
     const frame = html => { show(`<div class="adm" id="adm"><div class="side" role="navigation" aria-label="Admin">${PAGES.map(([k, l]) => `<button type="button" data-page="${k}" ${k === page ? 'aria-current="page"' : ''}>${l}${k === 'home' && D.todo.length ? ` <b>${D.todo.length}<span class="sr"> to do</span></b>` : ''}</button>`).join('')}</div><div class="pane">${html}</div></div>`, true); };
     const file = (u, label) => window.DEMO ? `<img src="${esc(window.DEMO.file(u))}" alt="${label}">` : `<a href="${esc(u)}" target="_blank" rel="noopener">Open ${label}</a>`;
@@ -290,8 +291,8 @@
       if (r.status === 'New' || r.status === 'Quoted') h += `<div><h2>${r.status === 'New' ? 'Create quotation' : 'Edit quotation'}</h2></div>
         <div class="items">${(r.items.length ? r.items : [{ label: r.service + (r.units ? ': ' + r.units : ''), amount: '' }]).map(i => itemRow(i.label, i.amount)).join('')}</div>
         <button type="button" class="link" data-act="additem">Add another item</button>
-        <label class="field">Note to customer <small>Optional</small><textarea class="qn" rows="2" maxlength="600">${esc(r.quoteNote)}</textarea></label>`;
-      else if (r.items.length) h += quoteLines(r);
+        <label class="field">Note to customer <small>Optional</small><textarea class="qn" rows="2" maxlength="600">${esc(r.quoteNote)}</textarea></label>${MARGIN ? `<div class="mine" role="status">${split(r.total)}</div><p class="fine">The client only sees the price, not your margin.</p>` : ''}`;
+      else if (r.items.length) h += quoteLines(r) + (MARGIN ? `<div class="mine"><p class="fine">Only you can see this.</p>${split(r.total)}</div>` : '');
       if (r.status === 'Confirmed') h += jobBox(r) + `<div class="pay"><span>Should be in your ${esc(d.pay)} after the job</span><strong>${peso(r.total)}</strong>${r.proof ? `<span>Reference: ${esc(r.payRef || 'none given')}, sent ${esc(r.paidOn)}</span>` : ''}</div>
         ${r.proof ? `<div class="shots">${file(r.proof, 'proof of payment')}</div>` : ''}<p class="note">Open your ${esc(d.pay)} app and make sure the money is there before the team leaves. A screenshot is easy to edit.${d.reviews ? '' : ' No review link yet: add your Facebook or Google link in SETTINGS.'}</p>
         <details class="move"><summary>Change schedule or technician</summary>${r.moves ? `<p class="note">Already moved ${esc(r.moves)} time(s). The website allows the customer to move it once.</p>` : ''}${when(r)}<button type="button" class="btn ghost" data-act="confirm">Save new schedule</button></details>`;
@@ -308,7 +309,9 @@
     const when = r => `<div class="two"><label class="field">Date <input type="date" class="cd" value="${r.date}"></label><label class="field">Time <select class="ct">${d.slots.map(s => `<option ${s === r.time ? 'selected' : ''}>${s}</option>`).join('')}</select></label></div>
         <label class="field">Technician <small>The customer will see this name</small><input class="tech" maxlength="80" list="techs" placeholder="Who is going?" value="${esc(r.technician || '')}"></label><label class="field">Technician’s Viber number <small>For the Job Order. The customer will not see this</small><input class="techtel" type="tel" inputmode="tel" maxlength="30" placeholder="09XX XXX XXXX" value="${esc(r.techPhone || '')}"></label>`;
     paint();
-    view.oninput = e => { if (e.target.id === 'find') { const q = e.target.value.trim().toLowerCase(), n = q.replace(/\D/g, '').replace(/^(63|0)/, ''); $('people').innerHTML = people(D.clients.filter(c => (c.name + ' ' + c.address).toLowerCase().includes(q) || (n.length > 2 && c.key.includes(n)))); return; } if (e.target.matches('.tech') && techs[e.target.value]) e.target.closest('.req').querySelector('.techtel').value = techs[e.target.value]; };
+    view.oninput = e => {
+      const x = e.target.matches('.ia') && e.target.closest('.req').querySelector('.mine'); if (x) x.innerHTML = split([...e.target.closest('.req').querySelectorAll('.ia')].reduce((t, i) => t + (parseFloat(i.value.replace(/[₱,\s]/g, '')) || 0), 0));
+      if (e.target.id === 'find') { const q = e.target.value.trim().toLowerCase(), n = q.replace(/\D/g, '').replace(/^(63|0)/, ''); $('people').innerHTML = people(D.clients.filter(c => (c.name + ' ' + c.address).toLowerCase().includes(q) || (n.length > 2 && c.key.includes(n)))); return; } if (e.target.matches('.tech') && techs[e.target.value]) e.target.closest('.req').querySelector('.techtel').value = techs[e.target.value]; };
     view.onclick = async e => {
       const jo = e.target.closest('[data-jo]');
       if (jo) { const bx = jo.closest('.req'), out = bx.querySelector('.jo'); api({ action: 'admin.joborder', key, id: bx.dataset.id }).then(x => { const row = d.rows.find(r => r.id === bx.dataset.id); if (row) row.jobOrder = x.at; out.textContent = 'Marked as sent. Please paste and send it in Viber.'; }, x => { out.textContent = x.message; }); return; }
@@ -338,6 +341,9 @@
   const SHORT = { weekday: 'short', month: 'short', day: 'numeric' }, tail = p => p.replace(/\D/g, '').slice(-10), plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
   const sum = a => a.reduce((t, r) => t + (Number(r.total) || 0), 0);
   const plusMonths = (ymd, n) => { const [y, m, dd] = ymd.split('-').map(Number), last = new Date(Date.UTC(y, m - 1 + n + 1, 0)).getUTCDate(); return new Date(Date.UTC(y, m - 1 + n, Math.min(dd, last))).toISOString().slice(0, 10); };
+  // Galing sa Code.gs ang halaga ng margin, hindi nakasulat dito: nababasa ng kahit sino ang file na ito.
+  let MARGIN = 0; const mine = total => Math.min(MARGIN, Math.max(0, Number(total) || 0)), net = a => a.reduce((t, r) => t + mine(r.total), 0);
+  const split = total => !total ? '' : lines([['Client pays', peso(total), 'amt'], ['Pay to service provider', peso(total - mine(total)), 'amt'], ['Your margin', peso(mine(total)), 'amt total']]) + (total <= MARGIN ? `<p class="err">This price only covers your ${peso(MARGIN)} margin. Nothing is left for the service provider.</p>` : '');
   function summary(rows) { // rows: bago hanggang luma
     const now = new Date(), today = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }), tom = addDay(today, 1);
     const wait = c => { const h = Math.floor((now - Date.parse(c.replace(' ', 'T') + ':00+08:00')) / 36e5); return h < 1 ? 'just now' : h < 24 ? plural(h, 'hour') + ' ago' : plural(Math.floor(h / 24), 'day') + ' ago'; };
@@ -357,18 +363,18 @@
     });
     todo.sort((a, b) => a.rank - b.rank || a.r.created.localeCompare(b.r.created));
     const done = rows.filter(r => r.status === 'Done' && r.doneOn), month = today.slice(0, 7), inMonth = m => done.filter(r => r.doneOn.slice(0, 7) === m), back = n => plusMonths(month + '-01', -n).slice(0, 7);
-    const months = [5, 4, 3, 2, 1, 0].map(n => ({ m: back(n), total: sum(inMonth(back(n))), jobs: inMonth(back(n)).length })), first = months.findIndex(x => x.jobs);
+    const months = [5, 4, 3, 2, 1, 0].map(n => ({ m: back(n), gross: sum(inMonth(back(n))), total: (MARGIN ? net : sum)(inMonth(back(n))), jobs: inMonth(back(n)).length })), first = months.findIndex(x => x.jobs);
     const booked = rows.filter(r => r.status === 'Confirmed'), sched = booked.filter(r => r.date >= today && r.date <= addDay(today, 6)).sort(bySched);
     const recent = rows.filter(r => r.created.slice(0, 10) >= addDay(today, -29)), n = f => recent.filter(f).length;
     const steps = [['Asked for a price', recent.length], ['Got a price', n(r => r.quotedOn)], ['Picked a schedule', n(r => r.date || ['To confirm', 'Confirmed', 'Rebooking', 'Done'].includes(r.status))], ['Job done and paid', n(r => r.status === 'Done')]];
     const map = new Map(); rows.forEach(r => { const k = tail(r.phone); if (!map.has(k)) map.set(k, { key: k, name: r.name, phone: r.phone, address: r.address, email: r.email, rows: [] }); map.get(k).rows.push(r); });
     const clients = [...map.values()].map(c => { // parehong kondisyon ng cleaningDue_ sa Code.gs
-      const mine = c.rows.filter(r => r.status === 'Done' && r.doneOn), last = c.rows.find(r => r.status !== 'Cancelled');
+      const own = c.rows.filter(r => r.status === 'Done' && r.doneOn), last = c.rows.find(r => r.status !== 'Cancelled');
       const stop = c.rows.some(r => /^stop/i.test(r.reminded)), due = EVERY && !stop && last && last.status === 'Done' && last.doneOn && /cleaning/i.test(last.service) ? plusMonths(last.doneOn.slice(0, 10), EVERY) : '';
-      return { ...c, jobs: mine.length, paid: sum(mine), last: mine.map(r => r.doneOn).sort().pop() || '', due, stop, reminded: last ? last.reminded : '' };
+      return { ...c, jobs: own.length, paid: sum(own), margin: net(own), last: own.map(r => r.doneOn).sort().pop() || '', due, stop, reminded: last ? last.reminded : '' };
     });
     return { today, tom, todo, sched, steps, clients, months: first < 0 ? [] : months.slice(first), open: rows.filter(r => r.status === 'Quoted' && r.validUntil >= today).length,
-      earned: months[5], before: months[4], collect: sum(booked), booked: booked.length, repeat: clients.filter(c => c.jobs > 1).length, served: clients.filter(c => c.jobs).length,
+      earned: months[5], before: months[4], collect: sum(booked), collectMine: net(booked), booked: booked.length, repeat: clients.filter(c => c.jobs > 1).length, served: clients.filter(c => c.jobs).length,
       due: clients.filter(c => c.due && c.due <= addDay(today, 30)).sort((a, b) => a.due.localeCompare(b.due)) };
   }
   const more = (list, n, row) => list.map((x, i) => row(x, i >= n)).join(''), moreBtn = (list, n) => list.length > n ? `<button type="button" class="link" data-more="1">Show ${list.length - n} more</button>` : '';
@@ -382,14 +388,14 @@
       <section class="o5"><h2>From request to job</h2><p class="fine">Requests from the last 30 days.</p>${D.steps[0][1] ? `<ol class="bars">${D.steps.map(([l, n]) => `<li><span>${l}</span><b>${n}</b><i style="width:${n / most * 100}%"></i></li>`).join('')}</ol>${D.open ? `<p>${plural(D.open, 'client')} got a price but did not pick a schedule yet. <button type="button" class="link" data-tab="Quoted">See them</button></p>` : ''}` : '<p>No requests in the last 30 days.</p>'}</section>
       </div><div>
       <section class="sums"><h2 class="sr">Money and clients</h2><dl>
-        <div class="main"><dt>Earned this month</dt><dd>${peso(D.earned.total)}</dd><dd>${plural(D.earned.jobs, 'job')} done. Last month: ${peso(D.before.total)}</dd></div>
-        <div><dt>Still to collect</dt><dd>${peso(D.collect)}</dd><dd>${plural(D.booked, 'scheduled job')}</dd></div>
+        <div class="main"><dt>${MARGIN ? 'Your margin this month' : 'Paid by clients this month'}</dt><dd>${peso(D.earned.total)}</dd><dd>${plural(D.earned.jobs, 'job')} done. Last month: ${peso(D.before.total)}</dd>${MARGIN ? `<dd class="parts"><span>Clients paid <b>${peso(D.earned.gross)}</b></span><span>Service provider <b>${peso(D.earned.gross - D.earned.total)}</b></span></dd>` : ''}</div>
+        <div><dt>Still to collect</dt><dd>${peso(D.collect)}</dd><dd>${plural(D.booked, 'scheduled job')}${MARGIN ? '. Your margin: ' + peso(D.collectMine) : ''}</dd></div>
         <div><dt>Repeat clients</dt><dd>${D.repeat}</dd><dd>of ${plural(D.served, 'client')} served</dd></div></dl></section>
       <section class="o4"><h2>Cleaning due</h2><p class="fine">Clients to invite back in the next 30 days.</p>${D.due.length ? `<ul class="plan due">${more(D.due, 6, (c, hide) => `<li ${hide ? 'hidden' : ''}><b>${day(c.due, { month: 'short', day: 'numeric' })}</b><div><button type="button" class="link" data-open="${c.rows.find(r => r.status === 'Done').id}">${esc(c.name)}</button><span>${/^sent/.test(c.reminded) ? 'Reminder sent' : /^due/.test(c.reminded) ? (c.email ? 'Open your CLEANING DUE email to send the reminder' : 'Message is ready to send') : 'We will email you 3 days before'}</span></div></li>`)}</ul>${moreBtn(D.due, 6)}` : `<p>No one is due yet. Clients show here ${EVERY} months after a cleaning.</p>`}</section>
-      <section class="o6"><h2>Earned by month</h2>${D.months.length ? `<ol class="cols" style="--n:${D.months.length}">${D.months.map(m => `<li><b>${m.total ? peso(Math.round(m.total)) : '₱0'}</b><i style="height:${m.total / top * 150}px"></i><span>${day(m.m + '-01', { month: 'short' })}<small>${plural(m.jobs, 'job')}</small></span></li>`).join('')}</ol>` : '<p>Your first finished job will start this chart.</p>'}</section>
+      <section class="o6"><h2>${MARGIN ? 'Your margin by month' : 'Paid by clients, by month'}</h2>${D.months.length ? `<ol class="cols" style="--n:${D.months.length}">${D.months.map(m => `<li><b>${m.total ? peso(Math.round(m.total)) : '₱0'}</b><i style="height:${m.total / top * 150}px"></i><span>${day(m.m + '-01', { month: 'short' })}<small>${plural(m.jobs, 'job')}</small></span></li>`).join('')}</ol>` : '<p>Your first finished job will start this chart.</p>'}</section>
       </div>      </div>`;
   }
-  const people = list => list.map(c => `<details class="req"><summary>${esc(c.name)} <span>${c.jobs ? plural(c.jobs, 'job') + ' done, ' + peso(c.paid) : 'No finished job yet'}</span></summary><div class="body">${lines([['Phone', c.phone], ['Email', c.email], ['Address', c.address], ['Last service', c.last ? day(c.last.slice(0, 10), { month: 'long', day: 'numeric', year: 'numeric' }) : ''], ['Next cleaning', c.due ? day(c.due, { month: 'long', day: 'numeric', year: 'numeric' }) : ''], ['Reminders', c.stop ? 'Client asked to stop' : '']])}
+  const people = list => list.map(c => `<details class="req"><summary>${esc(c.name)} <span>${c.jobs ? plural(c.jobs, 'job') + ' done, ' + peso(c.paid) : 'No finished job yet'}</span></summary><div class="body">${lines([['Phone', c.phone], ['Email', c.email], ['Address', c.address], ['Total paid', c.jobs ? peso(c.paid) : ''], ['Your margin', MARGIN && c.jobs ? peso(c.margin) : ''], ['Last service', c.last ? day(c.last.slice(0, 10), { month: 'long', day: 'numeric', year: 'numeric' }) : ''], ['Next cleaning', c.due ? day(c.due, { month: 'long', day: 'numeric', year: 'numeric' }) : ''], ['Reminders', c.stop ? 'Client asked to stop' : '']])}
       <div class="acts"><a class="btn small" href="tel:+63${c.key}">Call</a>${c.rows.map(r => `<button type="button" class="btn small ghost" data-open="${r.id}">${esc(r.id)}, ${esc((TABS.find(t => t[0] === r.status) || [0, r.status])[1])}</button>`).join('')}</div></div></details>`).join('') || '<p>No client found.</p>';
   async function copy(b, text) {
     const old = b.textContent;

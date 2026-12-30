@@ -224,3 +224,10 @@ test('cancel: natatanggal sa calendar', () => {
   ok(g.call({ action: 'admin.cancel', key: g.key, id: q.id }));
   assert.equal(Object.keys(g.store.events).length, 0);
 });
+test('margin: sa admin lang lumalabas, wala sa customer, messages at emails', () => {
+  const g = boot('2026-12-28T10:00:00+08:00', { settings: { MARGIN: 437 } }), q = quoted(g);
+  assert.equal(ok(g.call({ action: 'admin.list', key: g.key })).margin, 437);
+  assert.equal(g.call({ action: 'admin.list', key: 'x' }).data, undefined);
+  const seen = JSON.stringify([ok(g.call({ action: 'quote.get', ...q })), ok(g.call({ action: 'quote.find', id: q.id, phone: REQ.phone })), g.store.mails.map(m => [m.subject, m.body, m.htmlBody.replace(/style="[^"]*"/g, '')])]);
+  assert.doesNotMatch(seen, /₱437|\b437\b|2,?063|margin/i);
+});

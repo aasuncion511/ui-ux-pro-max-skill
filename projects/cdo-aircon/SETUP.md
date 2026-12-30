@@ -49,7 +49,8 @@ Huwag baguhin ang ayos ng columns o ang status sa tab na **Requests**. Ang JOB D
 ## Admin dashboard
 Unang bubukas pag-login sa `#admin`. Binabasa nito ang tab na **Requests**, kaya walang dagdag na setup.
 - **Do now:** ang mga kailangang gawin, may **Open** papunta mismo sa request. Isa lang bawat request.
-- **Earned this month:** total ng mga job na Done ngayong buwan. **Still to collect:** total ng mga Scheduled.
+- **Your margin this month:** `MARGIN` sa Code.gs x bilang ng mga job na Done ngayong buwan (isang margin bawat quotation, kahit ilang aircon). Ang natitira sa presyo ay sa service provider. **Still to collect:** buong presyo ng mga Scheduled.
+- Kapag pinalitan ang `MARGIN`, magbabago rin ang kuwenta ng mga lumang job. Huwag ilagay ang halaga sa `app.js` o sa repo: nababasa iyon ng publiko.
 - **Repeat clients:** parehong mobile number na may 2 o higit pang tapos na job.
 - **Cleaning due:** 4 months mula sa huling cleaning. Kapag pinalitan ang `CLEAN_EVERY_MONTHS` sa Code.gs, palitan din ang `EVERY` sa `app.js`.
 - Huling 300 requests lang ang binibilang. Burahin ang TEST rows sa Sheet para hindi masama sa kita.
