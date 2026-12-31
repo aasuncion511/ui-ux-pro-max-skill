@@ -225,11 +225,11 @@ test('cancel: natatanggal sa calendar', () => {
   assert.equal(Object.keys(g.store.events).length, 0);
 });
 test('margin: sa admin lang lumalabas, wala sa customer, messages at emails', () => {
-  const g = boot('2026-12-28T10:00:00+08:00', { settings: { MARGIN: 437 } }), q = quoted(g);
-  assert.equal(ok(g.call({ action: 'admin.list', key: g.key })).margin, 437);
+  const g = boot('2026-12-28T10:00:00+08:00', { settings: { MARGIN: { split: 437, window: 1, floor: 1, cassette: 1 } } }), q = quoted(g);
+  assert.equal(ok(g.call({ action: 'admin.list', key: g.key })).margins.split, 437);
   assert.equal(g.call({ action: 'admin.list', key: 'x' }).data, undefined);
   const seen = JSON.stringify([ok(g.call({ action: 'quote.get', ...q })), ok(g.call({ action: 'quote.find', id: q.id, phone: REQ.phone })), g.store.mails.map(m => [m.subject, m.body, m.htmlBody.replace(/style="[^"]*"/g, '')])]);
-  assert.doesNotMatch(seen, /₱437|\b437\b|2,?063|margin/i);
+  assert.doesNotMatch(seen, /₱437|\b437\b|\b874\b|2,?063|1,?626|margin/i);
 });
 const A = (g, action, o) => g.call({ action: 'admin.' + action, key: g.key, ...o });
 const INQ = { name: 'Bea', phone: '0917 555 0001', channel: 'Messenger', service: 'Cleaning', units: '', address: '', email: '', notes: '' };
@@ -271,4 +271,14 @@ test('cancel: sasabihan ang customer kapag naka-tick lang', () => {
   const { id } = ok(A(g, 'add', { ...INQ, channel: 'SMS' })); ok(A(g, 'cancel', { id, tell: true })); let r = rowOf(g, id); assert.match(r.message, /request AC\d+ is cancelled/); assert.ok(r.message.length <= 160, '' + r.message.length);
   ok(A(g, 'reopen', { id })); r = rowOf(g, id); assert.equal(r.message, ''); assert.equal(r.status, 'New');
   const h = boot('2026-12-28T10:00:00+08:00', { failMail: x => /^Cancelled/.test(x.subject) }), qq = quoted(h); const w = ok(A(h, 'cancel', { id: qq.id, tell: true })); assert.equal(w.told, false); assert.match(w.warning, /not sent/); assert.equal(rowOf(h, qq.id).status, 'Cancelled');
+});
+test('units: bilang bawat type para sa margin', () => {
+  const g = boot('2026-12-28T10:00:00+08:00'), zero = { split: 0, window: 0, floor: 0, cassette: 0 };
+  const read = units => { const { id } = ok(A(g, 'add', { ...INQ, units })); return [id, { ...rowOf(g, id).counts }]; };
+  for (const [t, want] of [['2 x Split type, 1 x Window type, Inverter (split 1.5 HP)', { split: 2, window: 1 }], ['1.5HP split', { split: 1 }], ['2 hp split', { split: 1 }], ['3 split, 2 window', { split: 3, window: 2 }],
+    ['2 pcs 1.5HP Split type', { split: 2 }], ['2 units non-inverter split', { split: 2 }], ['12 x Cassette', { cassette: 12 }], ['1 x Floor type', { floor: 1 }], ['Carrier', {}], ['', {}]]) assert.deepEqual(read(t)[1], { ...zero, ...want }, t);
+  const send = (units, counts) => { const [id] = read(units); ok(A(g, 'quote', { id, counts, items: [{ label: 'x', amount: 3000 }] })); return rowOf(g, id).units; };
+  assert.equal(send('2 x Split type, Inverter (Carrier, 1.5 HP)', { ...zero, split: 3, window: 1 }), '3 x Split type, 1 x Window type, Inverter (Carrier, 1.5 HP)');
+  assert.equal(send('', { split: 2 }), '2 x Split type'); assert.equal(send('2 split', { split: 2 }), '2 split');
+  const [id] = read(''); for (const split of [-1, 1.5, 51]) assert.equal(A(g, 'quote', { id, counts: { split }, items: [{ label: 'x', amount: 1 }] }).ok, false);
 });

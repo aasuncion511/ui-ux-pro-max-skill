@@ -226,3 +226,7 @@ footer .wrap,#cta{display:grid;gap:20px;justify-items:start}footer .fine{color:v
 @media(max-width:860px){nav a[href="#how"],nav a[href="#faq"]{display:none}}
 @media(max-width:640px){.me nav a.mine-link{display:inline-flex;align-items:center}.me nav a.btn{display:none}}
 .tick{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:650}.tick input{width:22px;height:22px;flex:none}
+
+/* bilang ng aircon sa quotation */
+.units{border:0;margin:0 0 14px;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.units legend{font-weight:650;padding:0;margin-bottom:6px}
+@media(max-width:700px){.units{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -267,7 +267,7 @@
     const NEW = !!d.blocked; // false = lumang Code.gs pa ang naka-deploy
     if ((flash || goTab) && !(NEW && page)) page = 'requests';
     if (!page) page = 'home';
-    MARGIN = d.margin || 0;
+    RATE = d.margins || (d.margin ? { job: d.margin } : {}); MARGIN = Math.max(0, ...Object.values(RATE).map(Number)); // margin = lumang Code.gs, isang halaga bawat job
     const D = summary(d.rows), PAGES = [['home', 'Dashboard'], ['requests', 'Requests'], ['clients', 'Clients']];
     const frame = html => { show(`<div class="adm" id="adm"><div class="side" role="navigation" aria-label="Admin">${PAGES.map(([k, l]) => `<button type="button" data-page="${k}" ${k === page ? 'aria-current="page"' : ''}>${l}${k === 'home' && D.todo.length ? ` <b>${D.todo.length}<span class="sr"> to do</span></b>` : ''}</button>`).join('')}</div><div class="pane">${html}</div></div>`, true); };
     const file = (u, label, n) => NEW ? `<button type="button" class="btn small ghost" data-pic="${n}">Show ${label}</button>` : window.DEMO ? `<img src="${esc(window.DEMO.file(u))}" alt="${label}">` : `<a href="${esc(u)}" target="_blank" rel="noopener">Open ${label}</a>`;
@@ -284,7 +284,7 @@
     const open = id => { const r = d.rows.find(x => x.id === id); page = 'requests'; tab = r.status; flash = ''; paint(); view.querySelectorAll('.req').forEach(x => { x.open = x.dataset.id === id; }); const x = view.querySelector(`.req[data-id="${id}"]`); x.scrollIntoView({ block: 'start', behavior: 'instant' }); x.querySelector('summary').focus({ preventScroll: true }); };
     const itemRow = (l, a) => `<div class="item"><input class="il" aria-label="Item" maxlength="120" value="${esc(l)}" placeholder="Item"><input class="ia" aria-label="Price" inputmode="decimal" value="${esc(a)}" placeholder="₱"></div>`;
     const techs = {}; d.rows.forEach(r => { if (r.technician && r.techPhone && !techs[r.technician]) techs[r.technician] = r.techPhone; }); // kilalang technician: kusang lalabas ang number
-    const job = r => `JOB ORDER ${r.id}\n\nWHEN: ${day(r.date, LONG)}, ${r.time}\nTECHNICIAN: ${r.technician}\n\nJOB: ${r.service}\nAIRCON: ${r.units || 'See picture'}${r.items.length ? '\nQUOTED: ' + r.items.map(i => i.label).join('; ') : ''}${r.notes ? '\nNOTES: ' + r.notes : ''}\n\nCUSTOMER: ${r.name}\nPHONE: ${r.phone}\nADDRESS: ${r.address}\n\n${MARGIN ? `YOUR PAY: ${peso(r.total - mine(r.total))}\n\nPAYMENT: The client pays the office by ${d.pay}. Do not accept cash.` : `TO COLLECT: ${peso(r.total)}, ${d.pay} to the office. Do not accept cash.`}\n\nREMINDERS\n1. Before you leave, call us and wait for our OK that the payment is in.\n2. Naay dugang nga sira? Call us first for a new quotation.\n3. Walay tawo sa balay? Wait ${d.wait} minutes, then call us.\n\nReply OK if you got this Job Order.`;
+    const job = r => `JOB ORDER ${r.id}\n\nWHEN: ${day(r.date, LONG)}, ${r.time}\nTECHNICIAN: ${r.technician}\n\nJOB: ${r.service}\nAIRCON: ${r.units || 'See picture'}${r.items.length ? '\nQUOTED: ' + r.items.map(i => i.label).join('; ') : ''}${r.notes ? '\nNOTES: ' + r.notes : ''}\n\nCUSTOMER: ${r.name}\nPHONE: ${r.phone}\nADDRESS: ${r.address}\n\n${MARGIN ? `YOUR PAY: ${peso(r.total - mine(r))}\n\nPAYMENT: The client pays the office by ${d.pay}. Do not accept cash.` : `TO COLLECT: ${peso(r.total)}, ${d.pay} to the office. Do not accept cash.`}\n\nREMINDERS\n1. Before you leave, call us and wait for our OK that the payment is in.\n2. Naay dugang nga sira? Call us first for a new quotation.\n3. Walay tawo sa balay? Wait ${d.wait} minutes, then call us.\n\nReply OK if you got this Job Order.`;
     const jobBox = r => { const tel = r.techPhone.replace(/\D/g, '').slice(-10);
       return `<div class="send"><h2>Job Order for ${esc(r.technician)}</h2><p class="fine jo" role="status">${r.jobOrder ? 'Marked as sent ' + esc(r.jobOrder) + '.' : 'Not sent yet.'}${r.photos ? ' The customer’s pictures are not included, so please send them in the chat too.' : ''}</p>
         <details><summary>See the Job Order</summary><textarea readonly rows="14" aria-label="Job Order">${esc(job(r))}</textarea></details>
@@ -298,10 +298,11 @@
       }
       if (r.photos) h += `<div class="shots">${r.photos.split('\n').map((u, i) => file(u, 'picture ' + (i + 1), i)).join('')}</div>`;
       if (r.status === 'New' || r.status === 'Quoted') h += `<div><h2>${r.status === 'New' ? 'Create quotation' : 'Edit quotation'}</h2></div>
+        ${perUnit() ? `<fieldset class="units"><legend>How many units?</legend>${Object.entries(KIND).map(([k, n]) => `<label class="field">${n}<input class="cnt" data-kind="${k}" type="number" inputmode="numeric" min="0" max="50" value="${r.counts[k]}"></label>`).join('')}</fieldset>` : ''}
         <div class="items">${(r.items.length ? r.items : [{ label: r.service + (r.units ? ': ' + r.units : ''), amount: '' }]).map(i => itemRow(i.label, i.amount)).join('')}</div>
         <button type="button" class="link" data-act="additem">Add another item</button>
-        <label class="field">Note to customer <small>Optional</small><textarea class="qn" rows="2" maxlength="600">${esc(r.quoteNote)}</textarea></label>${MARGIN ? `<div class="mine" role="status">${split(r.total)}</div><p class="fine">The client only sees the price, not your margin.</p>` : ''}`;
-      else if (r.items.length) h += quoteLines(r) + (MARGIN ? `<div class="mine"><p class="fine">Only you can see this.</p>${split(r.total)}</div>` : '');
+        <label class="field">Note to customer <small>Optional</small><textarea class="qn" rows="2" maxlength="600">${esc(r.quoteNote)}</textarea></label>${MARGIN ? `<div class="mine" role="status">${split(r)}</div><p class="fine">The client only sees the price, not your margin.</p>` : ''}`;
+      else if (r.items.length) h += quoteLines(r) + (MARGIN ? `<div class="mine"><p class="fine">Only you can see this.</p>${split(r)}</div>` : '');
       if (r.status === 'Confirmed') h += jobBox(r) + `<div class="pay"><span>Should be in your ${esc(d.pay)} after the job</span><strong>${peso(r.total)}</strong>${r.proof ? `<span>Reference: ${esc(r.payRef || 'none given')}, sent ${esc(r.paidOn)}</span>` : ''}</div>
         ${r.proof ? `<div class="shots">${file(r.proof, 'proof of payment', 'proof')}</div>` : ''}<p class="note">Open your ${esc(d.pay)} app and make sure the money is there before the team leaves. A screenshot is easy to edit.${d.reviews ? '' : ' No review link yet: add your Facebook or Google link in SETTINGS.'}</p>
         <details class="move"><summary>Change schedule or technician</summary>${r.moves ? `<p class="note">Already moved ${esc(r.moves)} time(s). The website allows the customer to move it once.</p>` : ''}${when(r)}<button type="button" class="btn ghost" data-act="confirm">Save new schedule</button></details>`;
@@ -323,7 +324,12 @@
         <label class="field">Technician <small>The customer will see this name</small><input class="tech" maxlength="80" list="techs" placeholder="Who is going?" value="${esc(r.technician || '')}"></label><label class="field">Technician’s Viber number <small>For the Job Order. The customer will not see this</small><input class="techtel" type="tel" inputmode="tel" maxlength="30" placeholder="09XX XXX XXXX" value="${esc(r.techPhone || '')}"></label>`;
     paint();
     view.oninput = e => {
-      const x = e.target.matches('.ia') && e.target.closest('.req').querySelector('.mine'); if (x) x.innerHTML = split([...e.target.closest('.req').querySelectorAll('.ia')].reduce((t, i) => t + (parseFloat(i.value.replace(/[₱,\s]/g, '')) || 0), 0));
+      const bx = e.target.matches('.ia, .cnt') && e.target.closest('.req'), x = bx && bx.querySelector('.mine');
+      if (e.target.matches('.cnt')) { // sumusunod ang pangalan ng item sa bilang, maliban kung binago mo na ito
+        const r = d.rows.find(y => y.id === bx.dataset.id), l = bx.querySelector('.il'), auto = r.service + (r.units ? ': ' + r.units : '');
+        if (l && [auto, bx.dataset.auto].includes(l.value)) l.value = bx.dataset.auto = r.service + ': ' + Object.entries(counted(bx)).filter(c => c[1]).map(([k, n]) => n + ' x ' + KIND[k]).join(', ');
+      }
+      if (x) x.innerHTML = split({ total: [...bx.querySelectorAll('.ia')].reduce((t, i) => t + (parseFloat(i.value.replace(/[₱,\s]/g, '')) || 0), 0), counts: counted(bx) });
       if (e.target.id === 'find') { const q = e.target.value.trim().toLowerCase(), n = q.replace(/\D/g, '').replace(/^(63|0)/, ''); $('people').innerHTML = people(D.clients.filter(c => (c.name + ' ' + c.address).toLowerCase().includes(q) || (n.length > 2 && c.key.includes(n))), NEW); return; } if (e.target.matches('.tech') && techs[e.target.value]) e.target.closest('.req').querySelector('.techtel').value = techs[e.target.value]; };
     view.onclick = async e => {
       const jo = e.target.closest('[data-jo]');
@@ -349,7 +355,8 @@
       if ('sure' in b.dataset && !b.dataset.armed) { b.dataset.armed = 1; b.textContent = 'Sure? Tap again'; return; }
       const p = { action: 'admin.' + act, key, id: r.id };
       if (act === 'quote') { p.note = q('.qn').value; p.items = [...box.querySelectorAll('.item')].map(x => ({ label: x.querySelector('.il').value, amount: parseFloat(x.querySelector('.ia').value.replace(/[₱,\s]/g, '')) })).filter(i => i.label.trim() || i.amount);
-        if (!p.items.length || p.items.some(i => !i.label.trim() || !isFinite(i.amount))) { err.textContent = 'Every item needs a name and a price.'; return; } }
+        if (!p.items.length || p.items.some(i => !i.label.trim() || !isFinite(i.amount))) { err.textContent = 'Every item needs a name and a price.'; return; }
+        if (perUnit()) { p.counts = counted(box); if (!Object.values(p.counts).some(Boolean)) { err.textContent = 'Please enter how many aircon units.'; q('.cnt').focus(); return; } } }
       if (act === 'cancel' && q('.tell')) p.tell = q('.tell').checked;
       if (act === 'done' && q('.ref')) p.payRef = q('.ref').value;
       if (act === 'confirm') { p.date = q('.cd').value; p.time = q('.ct').value; p.technician = q('.tech').value; p.techPhone = q('.techtel').value; }
@@ -366,8 +373,14 @@
   const sum = a => a.reduce((t, r) => t + (Number(r.total) || 0), 0);
   const plusMonths = (ymd, n) => { const [y, m, dd] = ymd.split('-').map(Number), last = new Date(Date.UTC(y, m - 1 + n + 1, 0)).getUTCDate(); return new Date(Date.UTC(y, m - 1 + n, Math.min(dd, last))).toISOString().slice(0, 10); };
   // Galing sa Code.gs ang halaga ng margin, hindi nakasulat dito: nababasa ng kahit sino ang file na ito.
-  let MARGIN = 0; const mine = total => Math.min(MARGIN, Math.max(0, Number(total) || 0)), net = a => a.reduce((t, r) => t + mine(r.total), 0);
-  const split = total => !total ? '' : lines([['Client pays', peso(total), 'amt'], ['Pay to service provider', peso(total - mine(total)), 'amt'], ['Your margin', peso(mine(total)), 'amt total']]) + (total <= MARGIN ? `<p class="err">This price only covers your ${peso(MARGIN)} margin. Nothing is left for the service provider.</p>` : '');
+  // Bawat aircon ang margin, ayon sa type. Kung walang bilang ang isang job, 1 unit sa pinakamataas na halaga, para hindi lumabas ang buong presyo sa Job Order.
+  let MARGIN = 0, RATE = {}; const KIND = { split: 'Split type', window: 'Window type', floor: 'Floor type', cassette: 'Cassette' }, perUnit = () => MARGIN > 0 && !('job' in RATE);
+  const counted = bx => Object.fromEntries([...bx.querySelectorAll('.cnt')].map(i => [i.dataset.kind, Math.max(0, parseInt(i.value, 10) || 0)]));
+  const has = r => perUnit() ? Object.entries(r.counts || {}).filter(c => c[1]) : [];
+  const full = r => has(r).reduce((t, [k, n]) => t + n * (Number(RATE[k]) || 0), 0) || (has(r).length ? 0 : MARGIN);
+  const mine = r => Math.min(full(r), Math.max(0, Number(r.total) || 0)), net = a => a.reduce((t, r) => t + mine(r), 0);
+  const split = r => !Number(r.total) ? '' : lines([['Client pays', peso(r.total), 'amt'], ['Pay to service provider', peso(r.total - mine(r)), 'amt'], ['Your margin', peso(mine(r)), 'amt total'], ...has(r).map(([k, n]) => [`${n} x ${KIND[k]}`, peso(RATE[k]) + ' each', 'amt'])])
+    + (perUnit() && !has(r).length ? '<p class="err">No number of units yet. Counted as 1 unit for now.</p>' : '') + (r.total <= full(r) ? `<p class="err">This price only covers your ${peso(full(r))} margin. Nothing is left for the service provider.</p>` : '');
   function summary(rows) { // rows: bago hanggang luma
     const now = new Date(), today = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }), tom = addDay(today, 1);
     const wait = c => { const h = Math.floor((now - Date.parse(c.replace(' ', 'T') + ':00+08:00')) / 36e5); return h < 1 ? 'just now' : h < 24 ? plural(h, 'hour') + ' ago' : plural(Math.floor(h / 24), 'day') + ' ago'; };

@@ -15,7 +15,8 @@ var SETTINGS = {
     { name: 'Maya', number: '', holder: '' } // blangkong number = hindi lalabas
   ],
   REVIEW_LINKS: { Facebook: 'https://www.facebook.com/freshstartcleaningservicescdo/reviews', Google: '' }, // link ng Reviews ng Page at ng Google Business Profile. Blangko = hindi lalabas
-  MARGIN: 0,                                 // iyong margin sa bawat job, sa piso. Ang natitira ay sa service provider. Sa Admin lang lumalabas. 0 = hindi ginagamit
+  // Iyong margin sa BAWAT aircon (hindi bawat customer), sa piso, kahit anong HP. Ang natitira ay sa service provider. Sa Admin lang lumalabas. Lahat 0 = hindi ginagamit
+  MARGIN: { split: 0, window: 0, floor: 0, cassette: 0 },
   REMIND_HOUR: 17,                           // oras ng paalala, isang araw bago ang service
   CLEAN_EVERY_MONTHS: 4,                     // ilang buwan bago due ang susunod na cleaning. 0 = walang paalala
   CLEAN_NOTICE_DAYS: 3,                      // ilang araw bago due ka i-email
@@ -192,11 +193,11 @@ var ACTIONS = {
   // ---------- ADMIN ----------
   'admin.list': function () {
     return {
-      slots: SETTINGS.SLOTS, wait: SETTINGS.WAIT_MINUTES, next: next_(), reviews: reviews_().length, pay: payNames_(), margin: Number(SETTINGS.MARGIN) || 0,
+      slots: SETTINGS.SLOTS, wait: SETTINGS.WAIT_MINUTES, next: next_(), reviews: reviews_().length, pay: payNames_(), margins: SETTINGS.MARGIN,
       blocked: blocked_().filter(function (x) { return x.date >= now_('yyyy-MM-dd'); }).sort(function (x, y) { return x.date < y.date ? -1 : 1; }),
       rows: rows_().slice(-300).reverse().map(function (r) {
         var o = {}; COLS.forEach(function (c) { if (c !== 'token' && c !== 'eventId') o[c] = r[c]; });
-        o.items = items_(r); return o;
+        o.items = items_(r); o.counts = counts_(r.units); return o;
       })
     };
   },
@@ -209,6 +210,7 @@ var ACTIONS = {
     }).filter(function (i) { return i.label && isFinite(i.amount); });
     var total = items.reduce(function (s, i) { return s + i.amount; }, 0);
     if (!items.length || total <= 0) fail_('Add at least one item with a price.');
+    if (b.counts) r.units = units_(r.units, b.counts);
     r.items = items.map(function (i) { return i.label + ' | ' + i.amount; }).join('\n');
     r.total = String(total);
     r.quoteNote = text_(b.note, 600);
@@ -561,6 +563,27 @@ function byToken_(b) {
   var r = rows_().filter(function (x) { return x.id === b.id && x.token && x.token === b.token; })[0];
   if (!r) fail_('We cannot find this quotation. Please open the link from your email again.', 'missing');
   return r;
+}
+// Ilang aircon bawat type, mula sa column na units: "2 x Split type, 1 x Window type, Inverter (Carrier, 1.5 HP)". Hindi binabasa ang nasa loob ng ( ).
+var KINDS = { split: 'Split type', window: 'Window type', floor: 'Floor type', cassette: 'Cassette' };
+var UNIT = /(?:(?<![\d.])(\d{1,2})\s*(?:x|pcs?|units?)?\s+(?:[\d.]+\s*hp\s+)?(?:(?:non-?)?inverter\s+)?)?\b(split|window|floor|cassette)\b(?:[ -]?type)?/gi;
+function counts_(units) {
+  var c = { split: 0, window: 0, floor: 0, cassette: 0 };
+  String(units || '').replace(/\([^)]*\)/g, '').replace(UNIT, function (m, n, kind) { c[kind.toLowerCase()] += n ? Number(n) : 1; return ''; });
+  return c;
+}
+/** Ilagay ang tamang bilang mula sa quotation, at itira ang iba pang detalye (inverter, brand). */
+function units_(units, counts) {
+  var old = counts_(units), c = {}, same = true;
+  Object.keys(KINDS).forEach(function (k) {
+    c[k] = Number(counts[k]) || 0;
+    if (c[k] < 0 || c[k] > 50 || c[k] % 1) fail_('Please check the number of aircon units.');
+    if (c[k] !== old[k]) same = false;
+  });
+  if (same) return units;
+  var brand = (String(units).match(/\([^)]*\)/g) || []).join(' ');
+  var rest = String(units).replace(/\([^)]*\)/g, '').replace(UNIT, '').split(',').map(function (x) { return x.trim(); }).filter(String);
+  return (Object.keys(KINDS).filter(function (k) { return c[k]; }).map(function (k) { return c[k] + ' x ' + KINDS[k]; }).concat(rest).join(', ') + (brand ? ' ' + brand : '')).trim().slice(0, 500);
 }
 function items_(r) {
   return r.items ? r.items.split('\n').map(function (l) { var p = l.split(' | '); return { label: p[0], amount: Number(p[1]) }; }) : [];
