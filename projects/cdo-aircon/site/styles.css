@@ -230,3 +230,5 @@ footer .wrap,#cta{display:grid;gap:20px;justify-items:start}footer .fine{color:v
 /* bilang ng aircon sa quotation */
 .units{border:0;margin:0 0 14px;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.units legend{font-weight:650;padding:0;margin-bottom:6px}
 @media(max-width:700px){.units{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.pass{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}.pass .btn{min-width:88px;padding-inline:16px}

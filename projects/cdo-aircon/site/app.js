@@ -251,8 +251,9 @@
   let tab = '', page = '', opened = null; const pics = new Map();
   const TABS = [['New', 'New'], ['Quoted', 'Waiting for customer'], ['To confirm', 'To confirm'], ['Confirmed', 'Scheduled'], ['Rebooking', 'For rebooking'], ['Done', 'Done'], ['Cancelled', 'Cancelled']];
   function login(msg) {
-    show(`<h1>Admin</h1><form id="login" style="padding:0;gap:16px"><label class="field">Passcode <input id="passcode" type="password" autocomplete="current-password"></label><p class="err" role="alert">${esc(msg || '')}</p><button class="btn">Log in</button></form>`);
-    $('login').onsubmit = e => { e.preventDefault(); key = $('passcode').value.trim(); admin(); };
+    show(`<h1>Admin</h1><form id="login" style="padding:0;gap:16px"><div class="pass"><label class="field">Passcode <input id="passcode" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false"></label><button type="button" class="btn ghost" id="see" aria-label="Show passcode" aria-controls="passcode">Show</button></div><p class="err" role="alert">${esc(msg || '')}</p><button class="btn">Log in</button></form>`);
+    $('see').onclick = () => { const p = $('passcode'), on = p.type === 'password'; p.type = on ? 'text' : 'password'; $('see').textContent = on ? 'Hide' : 'Show'; $('see').setAttribute('aria-label', (on ? 'Hide' : 'Show') + ' passcode'); };
+    $('login').onsubmit = e => { e.preventDefault(); key = $('passcode').value.trim(); $('passcode').type = 'password'; admin(); };
   }
   async function admin(flash, goTab, focus) {
     if (window.DEMO) key = window.DEMO.key;
