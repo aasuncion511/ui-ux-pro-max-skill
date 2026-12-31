@@ -264,3 +264,11 @@ test('dashboard: reminder, stop, at litrato', () => {
   assert.equal(ok(A(g, 'remind', { id: m })).manual, false); assert.equal(g.store.mails.at(-1).to, 'b@b.co');
   const p = ok(g.call({ ...REQ, photos: [IMG] })).id; assert.equal(ok(A(g, 'picture', { id: p, n: '0' })).src, IMG); assert.equal(A(g, 'picture', { id: p, n: '1' }).ok, false);
 });
+test('cancel: sasabihan ang customer kapag naka-tick lang', () => {
+  const g = boot('2026-12-28T10:00:00+08:00'); const q = quoted(g); ok(pay(g, q, '2026-12-29', '1:00 PM')); let n = g.store.mails.length;
+  assert.equal(ok(A(g, 'cancel', { id: q.id, tell: true })).told, true); const m = g.store.mails.at(-1); assert.equal(g.store.mails.length, n + 1); assert.equal(m.to, REQ.email); assert.match(m.body, /booking is cancelled[\s\S]*Dec 29[\s\S]*Wala kay bayran/);
+  const q2 = quoted(g); n = g.store.mails.length; assert.equal(ok(A(g, 'cancel', { id: q2.id, tell: false })).told, false); assert.equal(g.store.mails.length, n);
+  const { id } = ok(A(g, 'add', { ...INQ, channel: 'SMS' })); ok(A(g, 'cancel', { id, tell: true })); let r = rowOf(g, id); assert.match(r.message, /request AC\d+ is cancelled/); assert.ok(r.message.length <= 160, '' + r.message.length);
+  ok(A(g, 'reopen', { id })); r = rowOf(g, id); assert.equal(r.message, ''); assert.equal(r.status, 'New');
+  const h = boot('2026-12-28T10:00:00+08:00', { failMail: x => /^Cancelled/.test(x.subject) }), qq = quoted(h); const w = ok(A(h, 'cancel', { id: qq.id, tell: true })); assert.equal(w.told, false); assert.match(w.warning, /not sent/); assert.equal(rowOf(h, qq.id).status, 'Cancelled');
+});

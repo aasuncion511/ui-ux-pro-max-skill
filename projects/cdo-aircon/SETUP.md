@@ -38,7 +38,7 @@ Ilagay sa `REVIEW_LINKS`. Pareho ang ipinapadala sa lahat ng tapos na customer. 
 | Bayad na | I-tick ang **JOB DONE** sa Sheet, o **Paid and job done** sa Admin | Pasasalamat na may review links |
 | Walang tao | Pagkatapos ng 30 minutes: **No one home after 30 minutes** | Bakante ulit ang oras, may susunod na petsa |
 | Nagpalipat | **Change schedule or technician**, tapos ipadala ulit ang Job Order | Bagong confirmation, ayos ang calendar |
-| Nag-cancel | **Cancel**, at sabihan ang customer at technician | Bakante ulit ang oras |
+| Nag-cancel | **Cancel**. Kusang naie-email ang customer; sa ibang app, i-send ang nakahandang message. Tanggalin ang tick kung test o spam. Sabihan ang technician | Bakante ulit ang oras |
 | May dagdag na sira | Bagong request at bagong quotation | |
 | Walang team sa isang araw | Petsa sa tab na **Blocked dates** (YYYY-MM-DD) | Sarado sa calendar |
 
@@ -82,7 +82,7 @@ Galing sa sarili mong phone at Page ang message, hindi sa paid API. Buksan ang A
 ## Limits
 - Mga 100 email recipients bawat araw sa libreng Gmail. Bawat booking ay mga 5 email.
 - Isang booking = isang slot. Kung maraming aircon, i-block o ilipat ang kasunod na oras.
-- Hindi awtomatikong naie-email ang customer o technician kapag nag-cancel.
+- Hindi awtomatikong nasasabihan ang technician kapag nag-cancel.
 - Bubukas ng Viber ang chat pero hindi nito kayang i-paste o i-send ang message para sa iyo.
 
 ## Para sa developer

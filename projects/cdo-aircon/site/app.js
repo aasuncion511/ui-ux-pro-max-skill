@@ -135,16 +135,20 @@
       const r = await busy($('send'), 'Sending…', () => api({ action: 'request', service: service(), units: units.trim(), photos,
         notes: [issues.join(', '), $('notes').value.trim()].filter(Boolean).join('. '), name: $('name').value, phone: $('phone').value, email: channel() === 'Email' ? $('email').value : '', channel: channel(), address: $('address').value, website: $('website').value }));
       $('form').reset(); for (const k in qty) delete qty[k]; photos = []; drawTypes(); drawThumbs(); drawChannel(); $('issues').hidden = true;
-      show(`<h1>Salamat! We got your request</h1><p>Request number: <b>${esc(r.id)}</b></p>
-        <p>${{ Email: `We will email your quotation to <b>${esc(r.email)}</b>. Kung wala sa inbox, please check Spam or Promotions.`, Viber: 'We will send your quotation to your Viber.', SMS: 'We will text you the price.', Messenger: 'One more step: open our Messenger and send us your request number. Dili mi maka-message sa imo unless you message us first.' }[r.channel] || ''}</p>
-        ${r.channel === 'Messenger' ? `<a class="btn" href="${esc(C.MESSENGER)}" data-copynow="Hi! My request number is ${esc(r.id)}">Copy my number and open Messenger</a>` : ''}
-        <p>Keep your request number. You can open your quotation anytime sa <a href="#check">Check my quotation</a>.</p>
-        <p class="note">Wala pa kay bayran. Mobayad ra ka if okay ka sa quotation.</p><a class="btn ghost" href="#home">Back to home</a>`);
+      try { sessionStorage.setItem('aircon-thanks', JSON.stringify({ id: r.id, email: r.email, channel: r.channel })); } catch {}
+      thanksPage(r);
       history.replaceState(null, '', '#thanks');
     } catch (x) { err.textContent = x.message; }
   });
 
   // ---------- views ----------
+  function thanksPage(r) { // naka-save sa tab na ito, para hindi mawala ang request number sa refresh o Back
+    show(`<h1>Salamat! We got your request</h1><p>Request number: <b>${esc(r.id)}</b></p>
+        <p>${{ Email: `We will email your quotation to <b>${esc(r.email)}</b>. Kung wala sa inbox, please check Spam or Promotions.`, Viber: 'We will send your quotation to your Viber.', SMS: 'We will text you the price.', Messenger: 'One more step: open our Messenger and send us your request number. Dili mi maka-message sa imo unless you message us first.' }[r.channel] || ''}</p>
+        ${r.channel === 'Messenger' ? `<a class="btn" href="${esc(C.MESSENGER)}" data-copynow="Hi! My request number is ${esc(r.id)}">Copy my number and open Messenger</a>` : ''}
+        <p>Keep your request number. You can open your quotation anytime sa <a href="#check">Check my quotation</a>.</p>
+        <p class="note">Wala pa kay bayran. Mobayad ra ka if okay ka sa quotation.</p><a class="btn ghost" href="#home">Back to home</a>`);
+  }
   function show(html, big) {
     home.hidden = $('cta').hidden = true; view.hidden = false;
     view.innerHTML = `<div class="sheet ${big ? 'big' : ''}">${html}</div>`;
@@ -243,6 +247,7 @@
 
   // ---------- admin ----------
   const KEY = 'aircon-admin'; let key = ''; try { key = localStorage.getItem(KEY) || ''; } catch {}
+  const me = () => document.documentElement.classList.toggle('me', !!key); me(); // naka-login sa device na ito: lalabas ang Admin sa itaas kahit sa phone
   let tab = '', page = '';
   const TABS = [['New', 'New'], ['Quoted', 'Waiting for customer'], ['To confirm', 'To confirm'], ['Confirmed', 'Scheduled'], ['Rebooking', 'For rebooking'], ['Done', 'Done'], ['Cancelled', 'Cancelled']];
   function login(msg) {
@@ -253,8 +258,9 @@
     if (window.DEMO) key = window.DEMO.key;
     if (!key) return login();
     if (view.hidden || !$('adm')) show('<p role="status">Opening…</p>', true);
-    let d; try { d = await api({ action: 'admin.list', key }); } catch (x) { if (x.code === 'auth') { key = ''; try { localStorage.removeItem(KEY); } catch {} } return login(x.message); }
+    let d; try { d = await api({ action: 'admin.list', key }); } catch (x) { if (x.code === 'auth') { key = ''; try { localStorage.removeItem(KEY); } catch {} me(); } return login(x.message); }
     try { if (!window.DEMO) localStorage.setItem(KEY, key); } catch {}
+    me();
     const count = s => d.rows.filter(r => r.status === s).length;
     if (!tab || flash) tab = ['To confirm', 'New', 'Quoted', 'Confirmed'].find(count) || 'New';
     if (goTab) tab = goTab;
@@ -304,7 +310,7 @@
       if (NEW) h += `<details class="move"><summary>Edit client details</summary><div class="fields" data-form>${fields(r)}<p class="err" role="alert"></p><button type="button" class="btn ghost" data-do="edit" data-id="${r.id}">Save details</button></div></details>`;
       if (NEW && r.status === 'Confirmed') h += `<label class="field">Payment reference number <small>Optional</small><input class="ref" maxlength="60" value="${esc(r.payRef)}"></label>`;
       if (r.status === 'To confirm') h += '<p class="note">The customer picked this schedule. Ask the technician first. You can change the time here.</p>' + when(r);
-      h += '<p class="err" role="alert"></p><div class="acts">';
+      h += (NEW && r.status !== 'Done' && r.status !== 'Cancelled' ? '<label class="tick"><input type="checkbox" class="tell" checked> If I cancel, tell the customer</label>' : '') + '<p class="err" role="alert"></p><div class="acts">';
       if (r.status === 'New' || r.status === 'Quoted') h += `<button type="button" class="btn" data-act="quote">${r.channel === 'Email' ? 'Email the quotation' : 'Create ' + esc(r.channel) + ' message'}</button>`;
       if (r.status === 'To confirm') h += '<button type="button" class="btn" data-act="confirm">Confirm booking</button>';
       if (r.status === 'Rebooking') h += '<button type="button" class="btn" data-act="confirm">Save new schedule</button>';
@@ -323,6 +329,7 @@
       const jo = e.target.closest('[data-jo]');
       if (jo) { const bx = jo.closest('.req'), out = bx.querySelector('.jo'); api({ action: 'admin.joborder', key, id: bx.dataset.id }).then(x => { const row = d.rows.find(r => r.id === bx.dataset.id); if (row) row.jobOrder = x.at; out.textContent = 'Marked as sent. Please paste and send it in Viber.'; }, x => { out.textContent = x.message; }); return; }
       const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.out) { key = ''; try { localStorage.removeItem(KEY); } catch {} me(); location.hash = 'home'; return; }
       if (b.dataset.page) { page = b.dataset.page; flash = ''; if (page === 'home') return admin(); paint(); view.querySelector(`[data-page="${page}"]`).focus(); return; }
       if (b.dataset.open) return open(b.dataset.open);
       if (b.dataset.again) { preset = D.clients.find(c => c.key === b.dataset.again).rows[0]; page = 'home'; flash = ''; paint(); view.querySelector('#add [name=units]').focus(); return; }
@@ -343,12 +350,13 @@
       const p = { action: 'admin.' + act, key, id: r.id };
       if (act === 'quote') { p.note = q('.qn').value; p.items = [...box.querySelectorAll('.item')].map(x => ({ label: x.querySelector('.il').value, amount: parseFloat(x.querySelector('.ia').value.replace(/[₱,\s]/g, '')) })).filter(i => i.label.trim() || i.amount);
         if (!p.items.length || p.items.some(i => !i.label.trim() || !isFinite(i.amount))) { err.textContent = 'Every item needs a name and a price.'; return; } }
+      if (act === 'cancel' && q('.tell')) p.tell = q('.tell').checked;
       if (act === 'done' && q('.ref')) p.payRef = q('.ref').value;
       if (act === 'confirm') { p.date = q('.cd').value; p.time = q('.ct').value; p.technician = q('.tech').value; p.techPhone = q('.techtel').value; }
       try {
         const res = await busy(b, 'Please wait…', () => api(p));
-        const manual = !res.quiet && r.channel !== 'Email' && { quote: 'Quoted', confirm: 'Confirmed', noshow: 'Rebooking', done: 'Done' }[act];
-        await admin(res.warning || (res.quiet ? 'Technician’s number saved.' : '') || (manual ? 'Saved. Now send the message to ' + r.name + ' below.' : '') || { quote: 'Quotation sent to ' + r.name + '.', confirm: 'Confirmed. It is in Google Calendar and the customer was emailed.', done: d.reviews ? 'Done. The thank-you email with the review links was sent.' : 'Done. The thank-you email was sent.', noshow: 'Moved to rebooking. The customer was emailed.', cancel: 'Cancelled. Please tell the customer yourself.', sent: 'Marked as sent.', reopen: 'Open again.', delete: 'Deleted.' }[act], manual || res.quiet && 'Confirmed', r.id);
+        const manual = !res.quiet && r.channel !== 'Email' && { quote: 'Quoted', confirm: 'Confirmed', noshow: 'Rebooking', done: 'Done', cancel: res.told && 'Cancelled' }[act];
+        await admin(res.warning || (res.quiet ? 'Technician’s number saved.' : '') || (manual ? 'Saved. Now send the message to ' + r.name + ' below.' : '') || { quote: 'Quotation sent to ' + r.name + '.', confirm: 'Confirmed. It is in Google Calendar and the customer was emailed.', done: d.reviews ? 'Done. The thank-you email with the review links was sent.' : 'Done. The thank-you email was sent.', noshow: 'Moved to rebooking. The customer was emailed.', cancel: (res.told ? 'Cancelled. The customer was emailed.' : p.tell === false ? 'Cancelled. The customer was not told.' : 'Cancelled. Please tell the customer yourself.') + (r.jobOrder ? ' Please tell the technician too.' : ''), sent: 'Marked as sent.', reopen: 'Open again.', delete: 'Deleted.' }[act], manual || res.quiet && 'Confirmed', r.id);
       } catch (x) { err.textContent = x.message; err.scrollIntoView({ block: 'nearest' }); }
     };
   }
@@ -368,7 +376,7 @@
     const todo = []; // isang gawain lang bawat request: ang pinakauna
     rows.forEach(r => {
       const s = r.status, add = (rank, what, why) => todo.push({ r, rank, what, why });
-      if (r.message && s !== 'Cancelled') add(2, 'Send the ' + r.channel + ' message', 'It is ready. You only need to send it.');
+      if (r.message) add(2, 'Send the ' + r.channel + ' message', 'It is ready. You only need to send it.');
       else if (s === 'Confirmed' && r.proof) add(0, 'Check the payment', peso(r.total) + ', sent ' + r.paidOn);
       else if (s === 'Confirmed' && r.date < today) add(1, 'Close this job', 'It was on ' + day(r.date, SHORT) + '. Paid and done, or no one home?');
       else if (s === 'To confirm') add(3, 'Confirm the schedule', at(r));
@@ -412,7 +420,7 @@
     const row = (r, head, cls, on) => `<details class="req ${cls}" data-id="${r.id}" ${on ? 'open' : ''}><summary>${head}<span class="btn small go"><span>Open</span><span>Close</span></span></summary><div class="body">${card(r)}</div></details>`;
     const top = Math.max(1, ...D.months.map(m => m.total)), most = Math.max(1, D.steps[0][1]);
     const groups = [...new Set(D.sched.map(r => r.date))], dayName = x => x === D.today ? 'Today' : x === D.tom ? 'Tomorrow' : day(x, { weekday: 'long' });
-    return `<div class="hello"><h1>Dashboard</h1><p>${day(D.today, LONG)} <button type="button" class="link" data-page="home">Refresh</button></p></div>${note}${tools}
+    return `<div class="hello"><h1>Dashboard</h1><p>${day(D.today, LONG)} <button type="button" class="link" data-page="home">Refresh</button><button type="button" class="link" data-out="1">Log out</button></p></div>${note}${tools}
       <div class="board"><div>
       <section class="now"><h2>Do now</h2>${jobs.length ? `<ul class="todo">${more(jobs, 5, (t, hide) => `<li ${hide ? 'hidden' : ''}>${row(t.r, `<div><b>${esc(t.what)}</b><span>${esc(t.r.name)}, ${esc(t.r.id)}. ${esc(t.why)}</span></div>`, '', t.r.id === focus)}</li>`)}</ul>${moreBtn(jobs, 5)}` : '<p>Nothing to do right now. New requests will show here.</p>'}</section>
       <section class="o3"><h2>Next 7 days</h2>${groups.length ? groups.map(g => `<h3>${dayName(g)} <span>${day(g, { month: 'short', day: 'numeric' })}</span></h3><ul class="todo">${D.sched.filter(r => r.date === g).map(r => `<li>${row(r, `<b>${esc(r.time)}</b><div><b>${esc(r.name)}</b><span>${esc(r.service)}, ${esc(r.technician)}</span><span>${esc(r.address)}</span></div>`, 'job')}</li>`).join('')}</ul>`).join('') : '<p>No confirmed jobs yet.</p>'}</section>
@@ -449,7 +457,7 @@
     if (m) return quotePage(m[1], m[2]);
     if (h === 'admin') { tab = page = ''; return admin(); }
     if (h === 'check') return checkPage();
-    if (h === 'thanks' && !view.hidden) return;
+    if (h === 'thanks') { let r = null; try { r = JSON.parse(sessionStorage.getItem('aircon-thanks')); } catch {} if (r && r.id) return thanksPage(r); }
     const was = home.hidden; home.hidden = $('cta').hidden = false; view.hidden = true; document.title = TITLE; view.innerHTML = '';
     if (was) { const t = h && h !== 'home' && $(h); t ? t.scrollIntoView() : scrollTo({ top: 0, behavior: 'instant' }); }
   }

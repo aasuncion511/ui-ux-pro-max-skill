@@ -307,7 +307,15 @@ var ACTIONS = {
     var r = byId_(b.id);
     if (r.status === ST.DONE || r.status === ST.CANCELLED) fail_('This request is already closed.');
     if (r.eventId) { var ev = CalendarApp.getDefaultCalendar().getEventById(r.eventId); if (ev) ev.deleteEvent(); }
-    r.status = ST.CANCELLED; r.eventId = ''; r.message = ''; write_(r); return { ok: true };
+    var had = r.date ? when_(r) : '';
+    r.status = ST.CANCELLED; r.eventId = ''; r.message = ''; write_(r);
+    if (!b.tell) return { told: false };
+    var what = had ? 'booking' : 'request', lines = ['Hi ' + r.name + ',', 'Your aircon ' + r.service.toLowerCase() + ' ' + what + ' is cancelled.', ['Request number', r.id]];
+    if (had) lines.push(['Schedule', had]);
+    lines.push(r.proof ? 'We received your payment screenshot. Please reply so we can check it with you.' : 'Wala kay bayran.',
+      'Dili nimo gipa-cancel? Just reply to this message.', 'Gusto ka mag-book ug balik? Send a new request anytime: ' + SETTINGS.SITE_URL + '#request');
+    var ok = tell_(r, 'Cancelled: your aircon ' + r.service.toLowerCase() + ' ' + what + ' (' + r.id + ')', lines, '', 'Your ' + what + ' ' + r.id + (had ? ' on ' + had : '') + ' is cancelled.' + (r.proof ? ' Text us about your payment.' : ' Wala kay bayran.') + ' Questions? Text us.');
+    return { told: ok, warning: ok ? '' : 'Cancelled, but the email was not sent. Please tell the customer.' };
   },
 
   // ---------- ADMIN: lahat ng dati ay sa Sheet o email lang nagagawa ----------
@@ -331,7 +339,7 @@ var ACTIONS = {
   'admin.reopen': function (b) {
     var r = byId_(b.id);
     if (r.status === ST.CANCELLED) {
-      r.status = r.total ? ST.QUOTED : ST.NEW; r.date = ''; r.time = '';
+      r.message = ''; r.status = r.total ? ST.QUOTED : ST.NEW; r.date = ''; r.time = '';
       if (r.total) r.validUntil = addDays_(now_('yyyy-MM-dd'), SETTINGS.QUOTE_VALID_DAYS);
     } else if (r.status === ST.DONE) {
       if (r.date >= now_('yyyy-MM-dd') && taken_(r.date, r.time, r.id) >= SETTINGS.TEAMS) fail_('Another booking already has that time.');
