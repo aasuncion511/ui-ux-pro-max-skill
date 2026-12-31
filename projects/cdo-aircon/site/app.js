@@ -248,7 +248,7 @@
   // ---------- admin ----------
   const KEY = 'aircon-admin'; let key = ''; try { key = localStorage.getItem(KEY) || ''; } catch {}
   const me = () => document.documentElement.classList.toggle('me', !!key); me(); // naka-login sa device na ito: lalabas ang Admin sa itaas kahit sa phone
-  let tab = '', page = '';
+  let tab = '', page = '', opened = null; const pics = new Map();
   const TABS = [['New', 'New'], ['Quoted', 'Waiting for customer'], ['To confirm', 'To confirm'], ['Confirmed', 'Scheduled'], ['Rebooking', 'For rebooking'], ['Done', 'Done'], ['Cancelled', 'Cancelled']];
   function login(msg) {
     show(`<h1>Admin</h1><form id="login" style="padding:0;gap:16px"><label class="field">Passcode <input id="passcode" type="password" autocomplete="current-password"></label><p class="err" role="alert">${esc(msg || '')}</p><button class="btn">Log in</button></form>`);
@@ -331,6 +331,17 @@
       }
       if (x) x.innerHTML = split({ total: [...bx.querySelectorAll('.ia')].reduce((t, i) => t + (parseFloat(i.value.replace(/[₱,\s]/g, '')) || 0), 0), counts: counted(bx) });
       if (e.target.id === 'find') { const q = e.target.value.trim().toLowerCase(), n = q.replace(/\D/g, '').replace(/^(63|0)/, ''); $('people').innerHTML = people(D.clients.filter(c => (c.name + ' ' + c.address).toLowerCase().includes(q) || (n.length > 2 && c.key.includes(n))), NEW); return; } if (e.target.matches('.tech') && techs[e.target.value]) e.target.closest('.req').querySelector('.techtel').value = techs[e.target.value]; };
+    const picture = async b => { // kusang binubuksan kapag binuksan ang request; ang button ay para sa pag-ulit kung mahina ang internet
+      const bx = b.closest('.req'), n = b.dataset.pic, id = bx.dataset.id + ' ' + n;
+      try {
+        const src = pics.get(id) || (await busy(b, 'Loading picture…', () => api({ action: 'admin.picture', key, id: bx.dataset.id, n, proof: n === 'proof' }))).src; pics.set(id, src);
+        const im = new Image(); im.src = src; im.alt = n === 'proof' ? 'Proof of payment' : 'Aircon picture ' + (+n + 1); im.className = 'full'; b.replaceWith(im);
+      } catch (x) { if (b.isConnected) bx.querySelector('.body > .err').textContent = x.message; }
+    };
+    const showPics = bx => { if (bx.open) bx.querySelectorAll('[data-pic]:not([disabled])').forEach(picture); };
+    if (opened) view.removeEventListener('toggle', opened, true);
+    view.addEventListener('toggle', opened = e => { if (e.target.matches('.req')) showPics(e.target); }, true); // hindi nagbu-bubble ang toggle
+    view.querySelectorAll('.req[open]').forEach(showPics);
     view.onclick = async e => {
       const jo = e.target.closest('[data-jo]');
       if (jo) { const bx = jo.closest('.req'), out = bx.querySelector('.jo'); api({ action: 'admin.joborder', key, id: bx.dataset.id }).then(x => { const row = d.rows.find(r => r.id === bx.dataset.id); if (row) row.jobOrder = x.at; out.textContent = 'Marked as sent. Please paste and send it in Viber.'; }, x => { out.textContent = x.message; }); return; }
@@ -339,8 +350,7 @@
       if (b.dataset.page) { page = b.dataset.page; flash = ''; if (page === 'home') return admin(); paint(); view.querySelector(`[data-page="${page}"]`).focus(); return; }
       if (b.dataset.open) return open(b.dataset.open);
       if (b.dataset.again) { preset = D.clients.find(c => c.key === b.dataset.again).rows[0]; page = 'home'; flash = ''; paint(); view.querySelector('#add [name=units]').focus(); return; }
-      if (b.dataset.pic) { const bx = b.closest('.req'), n = b.dataset.pic;
-        try { const x = await busy(b, 'Opening…', () => api({ action: 'admin.picture', key, id: bx.dataset.id, n, proof: n === 'proof' })); const im = new Image(); im.src = x.src; im.alt = n === 'proof' ? 'Proof of payment' : 'Aircon picture ' + (+n + 1); im.className = 'full'; b.replaceWith(im); } catch (x) { bx.querySelector('.body > .err').textContent = x.message; } return; }
+      if (b.dataset.pic) return picture(b);
       if (b.dataset.do) { const f = b.closest('[data-form]'), k = b.dataset.do, er = f.querySelector('.err'), p = { action: 'admin.' + k, key, ...b.dataset };
         if ('sure' in b.dataset && !b.dataset.armed) { b.dataset.armed = 1; b.textContent = 'Sure? Tap again'; return; }
         f.querySelectorAll('[name]').forEach(i => { p[i.name] = i.value; }); er.textContent = '';

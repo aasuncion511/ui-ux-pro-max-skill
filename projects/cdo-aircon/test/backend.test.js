@@ -276,9 +276,14 @@ test('units: bilang bawat type para sa margin', () => {
   const g = boot('2026-12-28T10:00:00+08:00'), zero = { split: 0, window: 0, floor: 0, cassette: 0 };
   const read = units => { const { id } = ok(A(g, 'add', { ...INQ, units })); return [id, { ...rowOf(g, id).counts }]; };
   for (const [t, want] of [['2 x Split type, 1 x Window type, Inverter (split 1.5 HP)', { split: 2, window: 1 }], ['1.5HP split', { split: 1 }], ['2 hp split', { split: 1 }], ['3 split, 2 window', { split: 3, window: 2 }],
-    ['2 pcs 1.5HP Split type', { split: 2 }], ['2 units non-inverter split', { split: 2 }], ['12 x Cassette', { cassette: 12 }], ['1 x Floor type', { floor: 1 }], ['Carrier', {}], ['', {}]]) assert.deepEqual(read(t)[1], { ...zero, ...want }, t);
+    ['2 pcs 1.5HP Split type', { split: 2 }], ['2 units non-inverter split', { split: 2 }], ['12 x Cassette', { cassette: 12 }], ['1 x Floor type', { floor: 1 }], ['1 casette', { cassette: 1 }], ['Carrier', {}], ['', {}]]) assert.deepEqual(read(t)[1], { ...zero, ...want }, t);
   const send = (units, counts) => { const [id] = read(units); ok(A(g, 'quote', { id, counts, items: [{ label: 'x', amount: 3000 }] })); return rowOf(g, id).units; };
   assert.equal(send('2 x Split type, Inverter (Carrier, 1.5 HP)', { ...zero, split: 3, window: 1 }), '3 x Split type, 1 x Window type, Inverter (Carrier, 1.5 HP)');
   assert.equal(send('', { split: 2 }), '2 x Split type'); assert.equal(send('2 split', { split: 2 }), '2 split');
   const [id] = read(''); for (const split of [-1, 1.5, 51]) assert.equal(A(g, 'quote', { id, counts: { split }, items: [{ label: 'x', amount: 1 }] }).ok, false);
+});
+test('mga picture: naka-attach sa email ng admin lang; tuloy ang email kahit ayaw ng picture', () => {
+  const g = boot('2026-12-28T10:00:00+08:00'); ok(g.call({ ...REQ, photos: [IMG, IMG] })); const [client, mine] = g.store.mails.slice(-2);
+  assert.equal(client.to, REQ.email); assert.equal(client.attachments.length, 0); assert.deepEqual(mine.attachments.map(a => a.name), ['AC1001-aircon-1.jpg', 'AC1001-aircon-2.jpg']); assert.match(mine.body, /Pictures: 2 \(attached\)/);
+  const h = boot('2026-12-28T10:00:00+08:00', { failMail: m => m.attachments.length }); ok(h.call({ ...REQ, photos: [IMG] })); assert.match(h.store.mails.at(-1).subject, /^NEW REQUEST/);
 });

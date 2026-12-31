@@ -112,8 +112,8 @@ var ACTIONS = {
     ]);
     tryMail_(admin_(), 'NEW REQUEST ' + r.id + ': ' + r.name, [
       ['Service', r.service], ['Aircon', r.units || '(see picture)'], ['Notes', r.notes || '-'],
-      ['Send quotation by', r.channel], ['Phone', r.phone], ['Email', r.email || '-'], ['Address', r.address], ['Pictures', String(photos.length)]
-    ], 'Create quotation', SETTINGS.SITE_URL + '#admin');
+      ['Send quotation by', r.channel], ['Phone', r.phone], ['Email', r.email || '-'], ['Address', r.address], ['Pictures', photos.length ? photos.length + ' (attached)' : 'None']
+    ], 'Create quotation', SETTINGS.SITE_URL + '#admin', photos.map(function (d, i) { return image_(d, r.id + '-aircon-' + (i + 1)); }));
     return { id: r.id, email: r.email, channel: r.channel };
   },
 
@@ -186,7 +186,7 @@ var ACTIONS = {
     tryMail_(admin_(), 'PAYMENT SENT ' + r.id + ': ' + r.name + ', ' + peso_(r.total), [
       ['Amount due', peso_(r.total)], ['Reference no.', r.payRef || '-'],
       'Open your GCash or Maya app first. If the money is really there, tell the team they can go, then tick JOB DONE.'
-    ], 'Open Admin', SETTINGS.SITE_URL + '#admin');
+    ], 'Open Admin', SETTINGS.SITE_URL + '#admin', [image_(b.proof, r.id + '-payment')]);
     return { ok: true };
   },
 
@@ -566,10 +566,10 @@ function byToken_(b) {
 }
 // Ilang aircon bawat type, mula sa column na units: "2 x Split type, 1 x Window type, Inverter (Carrier, 1.5 HP)". Hindi binabasa ang nasa loob ng ( ).
 var KINDS = { split: 'Split type', window: 'Window type', floor: 'Floor type', cassette: 'Cassette' };
-var UNIT = /(?:(?<![\d.])(\d{1,2})\s*(?:x|pcs?|units?)?\s+(?:[\d.]+\s*hp\s+)?(?:(?:non-?)?inverter\s+)?)?\b(split|window|floor|cassette)\b(?:[ -]?type)?/gi;
+var UNIT = /(?:(?<![\d.])(\d{1,2})\s*(?:x|pcs?|units?)?\s+(?:[\d.]+\s*hp\s+)?(?:(?:non-?)?inverter\s+)?)?\b(split|window|floor|cass?ett?e)\b(?:[ -]?type)?/gi;
 function counts_(units) {
   var c = { split: 0, window: 0, floor: 0, cassette: 0 };
-  String(units || '').replace(/\([^)]*\)/g, '').replace(UNIT, function (m, n, kind) { c[kind.toLowerCase()] += n ? Number(n) : 1; return ''; });
+  String(units || '').replace(/\([^)]*\)/g, '').replace(UNIT, function (m, n, kind) { c[/^c/i.test(kind) ? 'cassette' : kind.toLowerCase()] += n ? Number(n) : 1; return ''; });
   return c;
 }
 /** Ilagay ang tamang bilang mula sa quotation, at itira ang iba pang detalye (inverter, brand). */
@@ -590,16 +590,18 @@ function items_(r) {
 }
 
 // ---------- FILES ----------
-function saveImage_(dataUrl, name) {
+function image_(dataUrl, name) {
   var m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+\/=]+)$/.exec(String(dataUrl));
   if (!m) fail_('Please upload a picture only (JPG or PNG).');
   if (m[2].length > 4000000) fail_('The picture is too big.');
-  return DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty('FOLDER'))
-    .createFile(Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], name)).getUrl();
+  return Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], name + '.' + m[1].slice(6).replace('jpeg', 'jpg'));
+}
+function saveImage_(dataUrl, name) {
+  return DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty('FOLDER')).createFile(image_(dataUrl, name)).getUrl();
 }
 
 // ---------- EMAIL ----------
-function mail_(to, subject, lines, btn, url) {
+function mail_(to, subject, lines, btn, url, files) { // files = mga picture na naka-attach, para sa email mo lang
   var html = lines.map(function (l) {
     return Array.isArray(l)
       ? '<table role="presentation" width="100%" style="border-top:1px solid #d5dfcf"><tr><td style="padding:8px 0;color:#4b5a53">' + esc_(l[0]) + '</td><td align="right" style="padding:8px 0;font-weight:bold">' + (/^https:\/\//.test(l[1]) ? '<a href="' + esc_(l[1]) + '" style="color:#114a9c">Leave a review</a>' : esc_(l[1])) + '</td></tr></table>'
@@ -607,7 +609,7 @@ function mail_(to, subject, lines, btn, url) {
   }).join('');
   if (btn) html += '<p style="margin:24px 0"><a href="' + esc_(url) + '" style="background:#114a9c;color:#fff;padding:14px 22px;border-radius:8px;text-decoration:none;font-weight:bold;display:inline-block">' + esc_(btn) + '</a></p>';
   MailApp.sendEmail({
-    to: to, subject: subject, name: SETTINGS.BUSINESS, replyTo: admin_(),
+    attachments: files || [], to: to, subject: subject, name: SETTINGS.BUSINESS, replyTo: admin_(),
     body: lines.map(function (l) { return Array.isArray(l) ? l.join(': ') : l; }).join('\n\n') + (btn ? '\n\n' + btn + ': ' + url : ''),
     htmlBody: '<div style="font:16px/1.5 Arial,sans-serif;color:#1c2622;max-width:520px;margin:auto"><div style="background:#114a9c;color:#fff;padding:14px 18px;font-size:20px;font-weight:bold">' + esc_(SETTINGS.BUSINESS) + (SETTINGS.BY ? '<div style="font-size:14px;font-weight:normal">by ' + esc_(SETTINGS.BY) + '</div>' : '') + '</div><div style="padding:4px 18px 18px;background:#ffffff">' + html + '</div></div>'
   });
@@ -635,7 +637,10 @@ function next_() {
   return { date: '', time: '' };
 }
 function phone_(v) { return String(v || '').replace(/\D/g, '').slice(-10); }
-function tryMail_() { try { mail_.apply(null, arguments); return true; } catch (e) { console.error(e); return false; } }
+function tryMail_(to, subject, lines, btn, url, files) {
+  try { mail_(to, subject, lines, btn, url, files); return true; } catch (e) { console.error(e); }
+  return files && files.length ? tryMail_(to, subject, lines, btn, url) : false; // kung ayaw dahil sa picture, ipadala pa rin ang email
+}
 
 // ---------- HELPERS ----------
 function admin_() { return SETTINGS.ADMIN_EMAIL || Session.getEffectiveUser().getEmail(); }
